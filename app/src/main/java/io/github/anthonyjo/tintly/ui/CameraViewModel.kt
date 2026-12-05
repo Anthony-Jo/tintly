@@ -2,6 +2,7 @@ package io.github.anthonyjo.tintly.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.ui.graphics.ImageBitmap
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anthonyjo.tintly.data.CapturedFrame
 import io.github.anthonyjo.tintly.data.PhotoSaver
@@ -49,6 +50,11 @@ class CameraViewModel @Inject constructor(
     /** Called from the GL thread. */
     fun onFrameStats(fps: Double, frameMs: Double) {
         _uiState.update { it.copy(fps = fps, frameMs = frameMs) }
+    }
+
+    /** Called from the GL thread with a fresh thumbnail for every filter. */
+    fun onThumbnails(thumbnails: Map<String, ImageBitmap>) {
+        _uiState.update { it.copy(thumbnails = thumbnails) }
     }
 
     /** Returns false while a previous photo is still being saved. */

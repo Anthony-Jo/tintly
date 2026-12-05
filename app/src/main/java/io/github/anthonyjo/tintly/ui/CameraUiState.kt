@@ -1,5 +1,6 @@
 package io.github.anthonyjo.tintly.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
 import io.github.anthonyjo.tintly.filter.CameraFacing
 import io.github.anthonyjo.tintly.filter.Filters
 
@@ -12,6 +13,8 @@ data class CameraUiState(
     val fps: Double? = null,
     val frameMs: Double? = null,
     val capture: CaptureStatus = CaptureStatus.Idle,
+    /** Latest live thumbnail per filter id; a filter without one shows its placeholder colour. */
+    val thumbnails: Map<String, ImageBitmap> = emptyMap(),
 )
 
 sealed interface CaptureStatus {
