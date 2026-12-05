@@ -88,4 +88,12 @@ Started as a 3-day hiring assignment in February 2026. The original state is pre
 Developed with AI coding agents under a *work order → verification* loop: every stage starts with a written work order and a verification checklist in [docs/](docs), and ends with the checklist filled in.
 
 ---
+
+## 출처 · Credits
+- 앱 아이콘: [Camera icon by fjstudio – Flaticon](https://www.flaticon.com/free-icon/camera_10756618) (Flaticon 라이선스, 출처 표기 필수)
+  *App icon: [Camera icon by fjstudio – Flaticon](https://www.flaticon.com/free-icon/camera_10756618) (Flaticon license, attribution required)*
+- 필터 버튼 사진: [Group of Friends Enjoying Autumn Outdoors](https://www.pexels.com/photo/group-of-friends-enjoying-autumn-outdoors-36763393/) by Vitaly Gariev, Pexels (Pexels 라이선스). 256px 정사각형으로 잘라 앱에 넣고, 각 필터를 적용해 버튼 이미지로 씀
+  *Filter button photo: [Group of Friends Enjoying Autumn Outdoors](https://www.pexels.com/photo/group-of-friends-enjoying-autumn-outdoors-36763393/) by Vitaly Gariev on Pexels (Pexels License), cropped to a 256 px square and shown through each filter on the buttons*
+
+---
 Anthony Jo · [anthony-jo.github.io](https://anthony-jo.github.io)
