@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
+import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.util.Log
 import android.view.Surface
@@ -21,6 +22,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
@@ -45,7 +48,7 @@ class FilterRenderer(
         fun onFrameCaptured(frame: CapturedFrame)
         fun onCaptureFailed(error: Throwable)
 
-        /** One square bitmap per filter id, on the GL thread. The bitmaps are new each time. */
+        /** One square bitmap per filter id, on a background thread. The bitmaps are new each time. */
         fun onThumbnails(thumbnails: Map<String, Bitmap>)
     }
 
@@ -89,11 +92,17 @@ class FilterRenderer(
     private val thumbTextureBuffer = floatBuffer(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
     private var atlasTexture = 0
     private var atlasFramebuffer = 0
-    private val atlasPixels: ByteBuffer =
-        ByteBuffer.allocateDirect(filters.size * thumbSize * thumbSize * CapturedFrame.BYTES_PER_PIXEL)
-            .order(ByteOrder.nativeOrder())
+    private val atlasWidth = filters.size * thumbSize
+    private val atlasBytes = atlasWidth * thumbSize * CapturedFrame.BYTES_PER_PIXEL
+    private var readbackBuffer = 0 // GL_PIXEL_PACK_BUFFER: glReadPixels returns at once, no GPU stall
+    private var readbackFence = 0L // signalled when the pixels are in readbackBuffer; 0 = none pending
     private var thumbRenders = 0
     private var thumbTotalNs = 0L
+
+    // Turning pixels into bitmaps is CPU work that does not need GL: keep it off the GL thread.
+    private val bitmapExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "TintlyThumbs").apply { isDaemon = true }
+    }
 
     private val displayStats = FrameStats(capacity = 30)
     private val perfStats = FrameStats(capacity = 600)
@@ -143,6 +152,7 @@ class FilterRenderer(
             if (textureId != 0) GLES20.glDeleteTextures(1, intArrayOf(textureId), 0)
             deleteAtlas()
             surfaceTexture?.release()
+            bitmapExecutor.shutdown()
             surfaceTexture = null
         }
     }
@@ -168,6 +178,8 @@ class FilterRenderer(
         // Atlas handles from a lost context are invalid too; recreate on the next thumbnail pass.
         atlasTexture = 0
         atlasFramebuffer = 0
+        readbackBuffer = 0
+        readbackFence = 0L
         thumbnails.reset()
         displayStats.reset()
         perfStats.reset()
@@ -237,33 +249,31 @@ class FilterRenderer(
     }
 
     private fun updateThumbnailsIfDue(nowNs: Long) {
+        collectThumbnailsIfReady()
         val active = inForeground && pickerVisible
         if (thumbnails.setActive(active)) {
             Log.i(THUMB_TAG, if (active) "thumbnails resumed" else "thumbnails paused (foreground=$inForeground picker=$pickerVisible)")
         }
-        if (!thumbnails.isDue(nowNs) || width == 0 || height == 0) return
+        if (readbackFence != 0L || !thumbnails.isDue(nowNs) || width == 0 || height == 0) return
         thumbnails.onRendered(nowNs)
         val startNs = System.nanoTime()
         try {
-            val bitmaps = renderThumbnails()
-            callbacks.onThumbnails(bitmaps)
+            renderThumbnails()
         } catch (error: Exception) {
             Log.w(THUMB_TAG, "thumbnail pass failed", error)
         } finally {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, width, height)
         }
-        val tookNs = System.nanoTime() - startNs
-        thumbRenders++
-        thumbTotalNs += tookNs
-        Log.d(
-            THUMB_TAG,
-            String.format(Locale.US, "rendered %d thumbnails in %.2f ms", filters.size, tookNs / 1_000_000.0),
-        )
+        recordThumbnailTime(System.nanoTime() - startNs)
     }
 
-    /** Draws the current camera frame through every filter, one [thumbSize] square each, and reads it back. */
-    private fun renderThumbnails(): Map<String, Bitmap> {
+    /**
+     * Draws the current camera frame through every filter, one [thumbSize] square each, into the
+     * atlas and starts an asynchronous read into [readbackBuffer]. [collectThumbnailsIfReady] picks
+     * the pixels up on a later frame, once the GPU has finished.
+     */
+    private fun renderThumbnails() {
         ensureAtlas()
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, atlasFramebuffer)
         // Scaling ~1440 px down to ~160 px: sample with LINEAR for this pass only so the thumbnails do
@@ -278,19 +288,64 @@ class FilterRenderer(
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId)
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
 
-        val atlasWidth = filters.size * thumbSize
-        atlasPixels.rewind()
-        GLES20.glReadPixels(0, 0, atlasWidth, thumbSize, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, atlasPixels)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, readbackBuffer)
+        GLES30.glReadPixels(0, 0, atlasWidth, thumbSize, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, 0)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
         val error = GLES20.glGetError()
         check(error == GLES20.GL_NO_ERROR) { "thumbnail glReadPixels failed: 0x${Integer.toHexString(error)}" }
-        atlasPixels.rewind()
+        readbackFence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
+    }
+
+    /** If the last thumbnail read has finished on the GPU, copies the pixels out and builds bitmaps off-thread. */
+    private fun collectThumbnailsIfReady() {
+        val fence = readbackFence
+        if (fence == 0L) return
+        val status = GLES30.glClientWaitSync(fence, 0, 0) // poll, never wait
+        if (status == GLES30.GL_TIMEOUT_EXPIRED) return
+        GLES30.glDeleteSync(fence)
+        readbackFence = 0L
+        if (status == GLES30.GL_WAIT_FAILED) {
+            Log.w(THUMB_TAG, "thumbnail fence failed: 0x${Integer.toHexString(GLES20.glGetError())}")
+            return
+        }
+        val startNs = System.nanoTime()
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, readbackBuffer)
+        val mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0, atlasBytes, GLES30.GL_MAP_READ_BIT) as ByteBuffer?
+        val pixels = mapped?.let { source ->
+            ByteBuffer.allocate(atlasBytes).also { copy ->
+                copy.put(source.order(ByteOrder.nativeOrder()))
+                copy.rewind()
+            }
+        }
+        GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
+        recordThumbnailTime(System.nanoTime() - startNs)
+        if (pixels == null) {
+            Log.w(THUMB_TAG, "thumbnail buffer could not be mapped")
+            return
+        }
+        bitmapExecutor.execute { deliverThumbnails(pixels) }
+    }
+
+    /** Background thread: splits the atlas pixels into one bitmap per filter. */
+    private fun deliverThumbnails(pixels: ByteBuffer) {
+        val startNs = System.nanoTime()
         val atlas = Bitmap.createBitmap(atlasWidth, thumbSize, Bitmap.Config.ARGB_8888)
-        atlas.copyPixelsFromBuffer(atlasPixels)
+        atlas.copyPixelsFromBuffer(pixels)
         val result = filters.withIndex().associate { (index, spec) ->
             spec.id to Bitmap.createBitmap(atlas, index * thumbSize, 0, thumbSize, thumbSize)
         }
         atlas.recycle()
-        return result
+        callbacks.onThumbnails(result)
+        Log.d(
+            THUMB_TAG,
+            String.format(Locale.US, "delivered %d thumbnails (bitmaps %.2f ms)", result.size, (System.nanoTime() - startNs) / 1_000_000.0),
+        )
+    }
+
+    private fun recordThumbnailTime(ns: Long) {
+        thumbRenders++
+        thumbTotalNs += ns
     }
 
     private fun ensureAtlas() {
@@ -300,7 +355,7 @@ class FilterRenderer(
         atlasTexture = ids[0]
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, atlasTexture)
         GLES20.glTexImage2D(
-            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, filters.size * thumbSize, thumbSize, 0,
+            GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, atlasWidth, thumbSize, 0,
             GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null,
         )
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
@@ -317,11 +372,20 @@ class FilterRenderer(
             deleteAtlas()
             error("thumbnail framebuffer incomplete: 0x${Integer.toHexString(status)}")
         }
+        GLES30.glGenBuffers(1, ids, 0)
+        readbackBuffer = ids[0]
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, readbackBuffer)
+        GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, atlasBytes, null, GLES30.GL_STREAM_READ)
+        GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
     }
 
     private fun deleteAtlas() {
+        if (readbackFence != 0L) GLES30.glDeleteSync(readbackFence)
+        if (readbackBuffer != 0) GLES30.glDeleteBuffers(1, intArrayOf(readbackBuffer), 0)
         if (atlasFramebuffer != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(atlasFramebuffer), 0)
         if (atlasTexture != 0) GLES20.glDeleteTextures(1, intArrayOf(atlasTexture), 0)
+        readbackFence = 0L
+        readbackBuffer = 0
         atlasFramebuffer = 0
         atlasTexture = 0
     }
@@ -348,6 +412,8 @@ class FilterRenderer(
         if (currentFilter != perfFilterId) {
             perfFilterId = currentFilter
             perfStats.reset()
+            thumbRenders = 0
+            thumbTotalNs = 0
             lastPerfReportNs = startNs
         }
         displayStats.onFrame(startNs, drawNs)
@@ -368,7 +434,7 @@ class FilterRenderer(
                         currentFilter, s.frames, s.fps, s.avgFrameMs, s.p95FrameMs, s.avgDrawMs, width, height,
                     ) + String.format(
                         Locale.US,
-                        " thumbs=%d avgThumbMs=%.2f",
+                        " thumbGlCalls=%d avgThumbGlMs=%.2f",
                         thumbRenders,
                         if (thumbRenders == 0) 0.0 else thumbTotalNs / thumbRenders / 1_000_000.0,
                     ),
