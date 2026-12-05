@@ -5,6 +5,27 @@
 
 > 2026-02 레트리카(Retrica) 채용 과제(3일)로 만든 Android 필터 카메라에서 출발한 개인 프로젝트입니다. 출발 시점 코드는 태그 [`v0-assignment`](../../tree/v0-assignment), 제출 문서는 [docs/origin](docs/origin/assignment-writeup.md)에 보존했습니다.
 
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/stage2-none.jpg" width="240" alt="Tintly None filter"><br>원본 · <i>None</i></td>
+    <td align="center"><img src="docs/images/stage2-grayscale.jpg" width="240" alt="Tintly Grayscale filter"><br>흑백 · <i>Grayscale</i></td>
+    <td align="center"><img src="docs/images/stage2-sepia.jpg" width="240" alt="Tintly Sepia filter"><br>세피아 · <i>Sepia</i></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage2-invert.jpg" width="240" alt="Tintly Invert filter"><br>반전 · <i>Invert</i></td>
+    <td align="center"><img src="docs/images/stage2-vignette.jpg" width="240" alt="Tintly Vignette filter"><br>비네트 · <i>Vignette</i></td>
+    <td align="center"><img src="docs/images/stage2-posterize.jpg" width="240" alt="Tintly Posterize filter"><br>포스터 · <i>Posterize</i></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/stage2-saved.jpg" width="240" alt="Photo saved banner"><br>촬영 → Pictures/Tintly 저장<br><i>Shutter saves to Pictures/Tintly</i></td>
+    <td align="center"><img src="docs/images/stage2-capture-sepia.jpg" width="240" alt="Saved photo with the Sepia filter"><br>저장된 사진 (세피아)<br><i>The saved photo (Sepia)</i></td>
+    <td align="center">실시간 30fps · 프레임당 렌더 약 1ms<br><i>Live 30 fps, ~1 ms render per frame</i><br>Galaxy Z Flip5 · <a href="docs/verification/02-compose-engine.md">측정표 · benchmarks</a></td>
+  </tr>
+</table>
+
+<sub>스크린샷: Galaxy Z Flip5 실기기, 같은 장면에 필터만 바꿔 촬영. 상단 배경은 흐리게 처리. · <i>Device screenshots of one scene with each filter; the background strip at the top is blurred.</i></sub>
+
 [한국어](#한국어) · [English](#english)
 
 ---
@@ -12,22 +33,30 @@
 ## 한국어
 
 ### 무엇을 하나
-CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리해 필터를 적용합니다. 현재 필터 6종(원본·흑백·세피아·반전·비네트·포스터), 전·후면 전환, 실시간 FPS 표시, 마지막 설정 복원을 지원합니다.
+CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리해 필터를 적용합니다. 필터 6종(원본·흑백·세피아·반전·비네트·포스터), 전·후면 전환, 실시간 FPS·프레임 시간 표시, 필터가 적용된 사진 촬영·저장(Pictures/Tintly), 마지막 설정 복원을 지원합니다. UI는 Jetpack Compose이고, 필터 정의는 Android 의존이 없는 `:filter-core` 모듈에 있습니다.
 
 ### 로드맵
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
 | 0 | 채용 과제 제출본 (Kotlin, XML, MVVM, Hilt, CameraX, OpenGL ES) | ✅ `v0-assignment` |
-| 1 | 이름·패키지 정리, 빌드 도구 최신화 | 🚧 진행 중 |
-| 2 | Jetpack Compose 전환, 필터 엔진 모듈 분리, 사진 촬영·저장, 테스트·성능 측정 | ⏳ |
+| 1 | 이름·패키지 정리, 빌드 도구 최신화 | ✅ |
+| 2 | Jetpack Compose 전환, 필터 엔진 모듈 분리, 사진 촬영·저장, 테스트·성능 측정 | ✅ [검증문서](docs/verification/02-compose-engine.md) |
 | 3 | Kotlin Multiplatform 공유 모듈 + Compose Multiplatform iOS 앱 (AVFoundation + Metal 필터) | ⏳ |
 | 4 | (선택) Ktor 필터 프리셋 공유 서버 | ⏳ |
 
 ### 구조 (현재)
 ```
-CameraX Preview ─▶ SurfaceTexture ─▶ GLRenderer (fragment shader 교체) ─▶ GLSurfaceView
-                         ▲                       ▲
-                   MainActivity ◀── MainViewModel ◀── SharedPreferences (마지막 필터·카메라)
+:filter-core (순수 Kotlin, 3단계에서 KMP commonMain으로 이동)
+  FilterSpec · Filters · ShaderSource(GLSL) · FilterCarousel · FrameStats
+
+:app
+  CameraX Preview ─▶ SurfaceTexture ─▶ FilterRenderer (GLSurfaceView, AndroidView) ─▶ 화면
+                                            │ glReadPixels (셔터)
+                                            ▼
+                                     MediaStore Pictures/Tintly
+  MainActivity (SplashScreen) ─▶ CameraScreen (Compose) ◀── CameraViewModel (StateFlow<CameraUiState>)
+                                                                  ▲
+                                                            DataStore (마지막 필터·카메라)
 ```
 기술 선택 이유(CameraX vs Camera2, GPU 셰이더 vs CPU 버퍼)와 성능 최적화 내용은 [출발점 문서](docs/origin/assignment-writeup.md)에 있습니다.
 
@@ -37,21 +66,21 @@ AI 코딩 에이전트와 함께 개발합니다. 단계마다 먼저 **작업�
 - 검증문서: [docs/verification](docs/verification)
 
 ### 빌드
-Android Studio 최신 안정 버전에서 열고 `app`을 실행합니다. 최소 Android 7.0 (API 24).
+Android Studio 최신 안정 버전에서 열고 `app`을 실행합니다. 최소 Android 7.0 (API 24). 테스트: `./gradlew test` (필터 모듈, ViewModel, DataStore, Robolectric Compose UI 테스트).
 
 ---
 
 ## English
 
 ### What it does
-Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, live FPS overlay, and restoring the last-used settings.
+Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, a live FPS and frame-time overlay, filtered photo capture to Pictures/Tintly, and restoring the last-used settings. The UI is Jetpack Compose; filter definitions live in `:filter-core`, a pure Kotlin module with no Android dependency.
 
 ### Origin
 Started as a 3-day hiring assignment in February 2026. The original state is preserved at tag `v0-assignment` and in [docs/origin](docs/origin/assignment-writeup.md) (Korean).
 
 ### Roadmap
-1. Rename and toolchain cleanup (in progress)
-2. Jetpack Compose UI, filter engine as a module, photo capture, tests and frame-time benchmarks
+1. Rename and toolchain cleanup ✅
+2. Jetpack Compose UI, filter engine as a module, photo capture, tests and frame-time benchmarks ✅ ([verification](docs/verification/02-compose-engine.md): 29.8–29.9 fps for every filter on a Galaxy Z Flip5)
 3. Kotlin Multiplatform shared module + Compose Multiplatform iOS app (AVFoundation + Metal filters)
 4. (Optional) Ktor server for sharing filter presets
 
