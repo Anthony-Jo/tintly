@@ -31,14 +31,18 @@ data class FilterParam(
  * @param nameKey key of the display name (Android maps it to a string resource)
  * @param shaderBody GLSL statements that read `color` (the camera texel) and write `gl_FragColor`.
  *   `{{key}}` placeholders are filled from [params].
+ * @param placeholderRgb solid colour (0xRRGGBB) the picker shows until the first live thumbnail
+ *   of this filter is ready
  */
 data class FilterSpec(
     val id: String,
     val nameKey: String,
     val shaderBody: String,
     val params: List<FilterParam> = emptyList(),
+    val placeholderRgb: Int = 0x808080,
 ) {
     init {
+        require(placeholderRgb in 0..0xFFFFFF) { "Filter '$id': placeholder colour must be 0xRRGGBB" }
         require(ID_PATTERN.matches(id)) { "Filter id '$id' must match ${ID_PATTERN.pattern}" }
         val keys = params.map { it.key }
         require(keys.size == keys.toSet().size) { "Filter '$id' has duplicate param keys" }

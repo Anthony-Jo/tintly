@@ -9,6 +9,7 @@ object Filters {
         id = "none",
         nameKey = "filter_title_none",
         shaderBody = "gl_FragColor = color;",
+        placeholderRgb = 0x5B6B7C,
     )
 
     val GRAYSCALE = FilterSpec(
@@ -16,6 +17,7 @@ object Filters {
         nameKey = "filter_title_grayscale",
         shaderBody = "float gray = dot(color.rgb, vec3(0.299, 0.587, 0.114));\n" +
             "    gl_FragColor = vec4(gray, gray, gray, 1.0);",
+        placeholderRgb = 0x7A7A7A,
     )
 
     val SEPIA = FilterSpec(
@@ -26,12 +28,14 @@ object Filters {
             "dot(color.rgb, vec3(0.349, 0.686, 0.168)), " +
             "dot(color.rgb, vec3(0.272, 0.534, 0.131)));\n" +
             "    gl_FragColor = vec4(sepiaColor, 1.0);",
+        placeholderRgb = 0x8E6B43,
     )
 
     val INVERT = FilterSpec(
         id = "invert",
         nameKey = "filter_title_invert",
         shaderBody = "gl_FragColor = vec4(1.0 - color.r, 1.0 - color.g, 1.0 - color.b, 1.0);",
+        placeholderRgb = 0x3E8E90,
     )
 
     val VIGNETTE = FilterSpec(
@@ -44,6 +48,7 @@ object Filters {
             FilterParam(key = "outer", default = 0.8f, min = 0.1f, max = 1.5f),
             FilterParam(key = "inner", default = 0.4f, min = 0.0f, max = 1.4f),
         ),
+        placeholderRgb = 0x3A3350,
     )
 
     val POSTERIZE = FilterSpec(
@@ -56,6 +61,7 @@ object Filters {
         params = listOf(
             FilterParam(key = "levels", default = 8f, min = 2f, max = 32f),
         ),
+        placeholderRgb = 0xC0563A,
     )
 
     val all: List<FilterSpec> = listOf(NONE, GRAYSCALE, SEPIA, INVERT, VIGNETTE, POSTERIZE)

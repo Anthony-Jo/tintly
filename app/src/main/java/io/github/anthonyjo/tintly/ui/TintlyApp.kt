@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -75,6 +77,8 @@ fun TintlyApp(viewModel: CameraViewModel, onClose: () -> Unit) {
 
                 override fun onFrameCaptured(frame: CapturedFrame) = viewModel.onFrameCaptured(frame)
                 override fun onCaptureFailed(error: Throwable) = viewModel.onCaptureFailed(error)
+                override fun onThumbnails(thumbnails: Map<String, Bitmap>) =
+                    viewModel.onThumbnails(thumbnails.mapValues { (_, bitmap) -> bitmap.asImageBitmap() })
             }
         }
         CameraScreen(
@@ -87,6 +91,7 @@ fun TintlyApp(viewModel: CameraViewModel, onClose: () -> Unit) {
                 }
             },
             onCaptureStatusShown = viewModel::onCaptureStatusShown,
+            onFilterPickerVisible = controller::setPickerVisible,
         ) { modifier ->
             CameraPreview(
                 facing = state.facing,

@@ -28,6 +28,13 @@ class FiltersTest {
     }
 
     @Test
+    fun `every filter has its own placeholder colour`() {
+        val colours = Filters.all.map { it.placeholderRgb }
+        assertEquals(colours.size, colours.toSet().size)
+        colours.forEach { assertTrue(Integer.toHexString(it), it in 0..0xFFFFFF) }
+    }
+
+    @Test
     fun `every filter resolves with its defaults`() {
         Filters.all.forEach { spec ->
             val body = spec.resolveBody()
