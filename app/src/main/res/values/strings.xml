@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">skjo.retrica</string>
+    <string name="app_name">Tintly</string>
 
     <string name="filter_title_none">None</string>
     <string name="filter_title_grayscale">Grayscale</string>
