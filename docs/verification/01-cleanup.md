@@ -7,11 +7,11 @@
 | --- | --- | --- | --- |
 | 1 | 회사 이름이 코드·리소스에 남지 않음 | `git grep -n -i retrica` → README 출발점 한 줄, docs/만 허용 | ✅ README 출발점 한 줄과 docs/(작업지시서·검증문서)만 남음 (2026-12-05) |
 | 2 | 디버그 빌드 성공 | `./gradlew assembleDebug` | ✅ BUILD SUCCESSFUL (Gradle 9.9.3, AGP 9.5.3, Kotlin 2.4.21, JDK 21 = Android Studio JBR). 경고 2건: `window.statusBarColor`(API 35부터 deprecated, SDK 37로 올리며 새로 생김), `adapterPosition`(기존 코드). 빌드를 막지 않아 수정 안 함 |
-| 3 | 실기기 동작 | 권한 → 프리뷰 → 필터 6종 전환 → 전·후면 전환 → FPS 표시, 재실행 시 마지막 필터·카메라 복원 | ⏳ 작업 시 연결된 Android 기기 없음 (`adb devices` 빈 목록). 실기기에서 확인 필요 |
-| 4 | 별개 앱으로 설치 | `adb shell pm list packages | grep tintly` | ⏳ 실기기 설치 후 확인 |
+| 3 | 실기기 동작 | 권한 → 프리뷰 → 필터 6종 전환 → 전·후면 전환 → FPS 표시, 재실행 시 마지막 필터·카메라 복원 | ✅ 2026-12-05 Galaxy Z Flip5(SM-F731N, Android API 37): 권한 취소 후 실행 → 권한 창 → 허용 → 프리뷰, 필터 6종(None·Grayscale·Sepia·Invert·Vignette·Posterize) 전환, 후면 → 전면 전환, FPS 29~30 표시, 강제 종료 후 재실행 시 Posterize·전면 카메라 복원. 크래시 로그 없음 |
+| 4 | 별개 앱으로 설치 | `adb shell pm list packages | grep tintly` | ✅ `package:io.github.anthonyjo.tintly` 로 설치됨(targetSdk 37) |
 | 5 | 출발점 태그 | `git ls-remote --tags origin v0-assignment` → 38a6534 | ✅ `refs/tags/v0-assignment^{}` → 38a6534fbc8c |
 | 6 | local.properties 미추적 | `git ls-files local.properties` 결과 없음 | ✅ `git ls-files local.properties` 결과 없음 |
-| 7 | 변경 전후 스크린샷 | docs/images/ 에 before/after 1장씩 | ⏳ 기기 미연결로 after 스크린샷 없음. before 스크린샷도 아직 없음 |
+| 7 | 변경 전후 스크린샷 | docs/images/ 에 before/after 1장씩 | ⏳ after 스크린샷 촬영 완료(로컬). 카메라에 실내가 찍혀 공개 저장소에 올릴지 확인 대기. before 스크린샷 없음 |
 
 ## 기록
 - 2026-12-05 빌드 도구 최신화 (작업 시점 Maven 메타데이터·Gradle 공식 버전 기준 최신 안정판)
