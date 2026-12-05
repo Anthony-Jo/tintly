@@ -8,23 +8,23 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/stage2-none.jpg" width="240" alt="Tintly None filter"><br>원본 · <i>None</i></td>
-    <td align="center"><img src="docs/images/stage2-grayscale.jpg" width="240" alt="Tintly Grayscale filter"><br>흑백 · <i>Grayscale</i></td>
-    <td align="center"><img src="docs/images/stage2-sepia.jpg" width="240" alt="Tintly Sepia filter"><br>세피아 · <i>Sepia</i></td>
+    <td align="center"><img src="docs/images/thumbs-none.jpg" width="240" alt="Tintly None filter"><br>원본 · <i>None</i></td>
+    <td align="center"><img src="docs/images/thumbs-grayscale.jpg" width="240" alt="Tintly Grayscale filter"><br>흑백 · <i>Grayscale</i></td>
+    <td align="center"><img src="docs/images/thumbs-sepia.jpg" width="240" alt="Tintly Sepia filter"><br>세피아 · <i>Sepia</i></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/stage2-invert.jpg" width="240" alt="Tintly Invert filter"><br>반전 · <i>Invert</i></td>
-    <td align="center"><img src="docs/images/stage2-vignette.jpg" width="240" alt="Tintly Vignette filter"><br>비네트 · <i>Vignette</i></td>
-    <td align="center"><img src="docs/images/stage2-posterize.jpg" width="240" alt="Tintly Posterize filter"><br>포스터 · <i>Posterize</i></td>
+    <td align="center"><img src="docs/images/thumbs-invert.jpg" width="240" alt="Tintly Invert filter"><br>반전 · <i>Invert</i></td>
+    <td align="center"><img src="docs/images/thumbs-vignette.jpg" width="240" alt="Tintly Vignette filter"><br>비네트 · <i>Vignette</i></td>
+    <td align="center"><img src="docs/images/thumbs-posterize.jpg" width="240" alt="Tintly Posterize filter"><br>포스터 · <i>Posterize</i></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/images/stage2-saved.jpg" width="240" alt="Photo saved banner"><br>촬영 → Pictures/Tintly 저장<br><i>Shutter saves to Pictures/Tintly</i></td>
     <td align="center"><img src="docs/images/stage2-capture-sepia.jpg" width="240" alt="Saved photo with the Sepia filter"><br>저장된 사진 (세피아)<br><i>The saved photo (Sepia)</i></td>
-    <td align="center">실시간 30fps · 프레임당 렌더 약 1ms<br><i>Live 30 fps, ~1 ms render per frame</i><br>Galaxy Z Flip5 · <a href="docs/verification/02-compose-engine.md">측정표 · benchmarks</a></td>
+    <td align="center">실시간 30fps · 필터 줄 썸네일도 실시간<br><i>Live 30 fps, with live filter thumbnails</i><br>Galaxy Z Flip5 · <a href="docs/verification/03-live-thumbnails.md">측정표 · benchmarks</a></td>
   </tr>
 </table>
 
-<sub>스크린샷: Galaxy Z Flip5 실기기, 같은 장면에 필터만 바꿔 촬영. 상단 배경은 흐리게 처리. · <i>Device screenshots of one scene with each filter; the background strip at the top is blurred.</i></sub>
+<sub>스크린샷: Galaxy Z Flip5 실기기, 같은 장면에 필터만 바꿔 촬영. 아래 필터 줄의 원형 썸네일은 지금 장면을 각 필터로 보여 줌. 상단 배경은 흐리게 처리. · <i>Device screenshots of one scene with each filter. The round thumbnails in the filter row show the live scene through each filter; the background strip at the top is blurred.</i></sub>
 
 [한국어](#한국어) · [English](#english)
 
