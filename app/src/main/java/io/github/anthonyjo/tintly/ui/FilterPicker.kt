@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,8 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,10 +51,9 @@ private val ThumbnailSize = 56.dp
 
 /**
  * Endless, snapping filter row (stage 1 behaviour): the item that settles in the centre is the
- * selected filter. Tapping an item scrolls it to the centre. Each item shows the live [thumbnails]
- * picture of its filter, or the filter's placeholder colour until the first one arrives.
- * [onVisibilityChanged] reports whether the row is on screen, so the renderer can stop drawing
- * thumbnails nobody sees.
+ * selected filter. Tapping an item scrolls it to the centre. Each item shows its filter's
+ * [thumbnails] picture (the sample photo through that filter), or the filter's placeholder colour
+ * until the pictures are ready.
  */
 @Composable
 fun FilterPicker(
@@ -66,24 +62,12 @@ fun FilterPicker(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
     thumbnails: Map<String, ImageBitmap> = emptyMap(),
-    onVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val carousel = remember(filters.size) { FilterCarousel(filters.size) }
     val selectedIndex = filters.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = carousel.initialPosition(selectedIndex))
     val scope = rememberCoroutineScope()
     val currentOnSelect by rememberUpdatedState(onSelect)
-    val currentOnVisibility by rememberUpdatedState(onVisibilityChanged)
-    val reportedVisible = remember { BooleanArray(1) } // last reported value; not state, no recomposition
-    fun report(visible: Boolean) {
-        if (reportedVisible[0] != visible) {
-            reportedVisible[0] = visible
-            currentOnVisibility(visible)
-        }
-    }
-    DisposableEffect(Unit) {
-        onDispose { report(false) }
-    }
 
     // Commit the centred item once scrolling (fling + snap, or a tap's animation) stops.
     LaunchedEffect(listState, carousel) {
@@ -102,12 +86,7 @@ fun FilterPicker(
         }
     }
 
-    BoxWithConstraints(
-        modifier.onGloballyPositioned { coordinates ->
-            val bounds = coordinates.boundsInWindow()
-            report(coordinates.isAttached && bounds.width > 0f && bounds.height > 0f)
-        },
-    ) {
+    BoxWithConstraints(modifier) {
         val sidePadding = ((maxWidth - ItemWidth) / 2).coerceAtLeast(0.dp)
         LazyRow(
             state = listState,
@@ -153,7 +132,7 @@ private fun FilterItem(spec: FilterSpec, thumbnail: ImageBitmap?, selected: Bool
         if (thumbnail == null) {
             Box(circle.testTag("placeholder:${spec.id}"))
         } else {
-            // The renderer already centre-crops to a square, so the bitmap only needs scaling.
+            // The pictures are already square, so they only need scaling.
             Image(
                 bitmap = thumbnail,
                 contentDescription = null,

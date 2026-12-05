@@ -2,9 +2,9 @@ package io.github.anthonyjo.tintly.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.compose.ui.graphics.ImageBitmap
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.anthonyjo.tintly.data.CapturedFrame
+import io.github.anthonyjo.tintly.data.FilterThumbnailSource
 import io.github.anthonyjo.tintly.data.PhotoSaver
 import io.github.anthonyjo.tintly.data.SettingsRepository
 import io.github.anthonyjo.tintly.filter.Filters
@@ -21,6 +21,7 @@ import javax.inject.Inject
 class CameraViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val photoSaver: PhotoSaver,
+    private val thumbnailSource: FilterThumbnailSource,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CameraUiState())
@@ -32,6 +33,17 @@ class CameraViewModel @Inject constructor(
             _uiState.update {
                 it.copy(isLoaded = true, filterId = Filters.byIdOrDefault(saved.filterId).id, facing = saved.facing)
             }
+        }
+        // Once per ViewModel: the buttons keep their placeholder colours if rendering fails.
+        viewModelScope.launch {
+            val thumbnails = try {
+                thumbnailSource.load()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
+            _uiState.update { it.copy(thumbnails = thumbnails) }
         }
     }
 
@@ -50,11 +62,6 @@ class CameraViewModel @Inject constructor(
     /** Called from the GL thread. */
     fun onFrameStats(fps: Double, frameMs: Double) {
         _uiState.update { it.copy(fps = fps, frameMs = frameMs) }
-    }
-
-    /** Called from the GL thread with a fresh thumbnail for every filter. */
-    fun onThumbnails(thumbnails: Map<String, ImageBitmap>) {
-        _uiState.update { it.copy(thumbnails = thumbnails) }
     }
 
     /** Returns false while a previous photo is still being saved. */

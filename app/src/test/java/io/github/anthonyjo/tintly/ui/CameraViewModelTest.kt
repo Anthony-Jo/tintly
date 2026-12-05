@@ -1,10 +1,13 @@
 package io.github.anthonyjo.tintly.ui
 
+import androidx.compose.ui.graphics.ImageBitmap
 import io.github.anthonyjo.tintly.data.CapturedFrame
+import io.github.anthonyjo.tintly.data.FilterThumbnailSource
 import io.github.anthonyjo.tintly.data.PhotoSaver
 import io.github.anthonyjo.tintly.data.SettingsRepository
 import io.github.anthonyjo.tintly.filter.CameraFacing
 import io.github.anthonyjo.tintly.filter.CameraSettings
+import io.github.anthonyjo.tintly.filter.Filters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +46,26 @@ class CameraViewModelTest {
         }
     }
 
+    /** Counts loads; returns [result] or throws [failure]. Map values are never drawn, so they can be stand-ins. */
+    private class FakeThumbnails(
+        val result: Map<String, ImageBitmap> = emptyMap(),
+        val failure: Exception? = null,
+    ) : FilterThumbnailSource {
+        var loads = 0
+        override suspend fun load(): Map<String, ImageBitmap> {
+            loads++
+            failure?.let { throw it }
+            return result
+        }
+    }
+
     private val frame = CapturedFrame(1, 1, ByteArray(4))
+
+    private fun viewModel(
+        settings: SettingsRepository = FakeSettings(),
+        saver: PhotoSaver = FakeSaver(),
+        thumbnails: FilterThumbnailSource = FakeThumbnails(),
+    ) = CameraViewModel(settings, saver, thumbnails)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -53,7 +75,7 @@ class CameraViewModelTest {
 
     @Test
     fun `restores the saved filter and camera before reporting loaded`() = runTest(dispatcher) {
-        val vm = CameraViewModel(FakeSettings(CameraSettings("posterize", CameraFacing.FRONT)), FakeSaver())
+        val vm = viewModel(FakeSettings(CameraSettings("posterize", CameraFacing.FRONT)))
         assertFalse(vm.uiState.value.isLoaded)
         advanceUntilIdle()
         val state = vm.uiState.value
@@ -64,7 +86,7 @@ class CameraViewModelTest {
 
     @Test
     fun `unknown saved filter falls back to none`() = runTest(dispatcher) {
-        val vm = CameraViewModel(FakeSettings(CameraSettings("removed_filter")), FakeSaver())
+        val vm = viewModel(FakeSettings(CameraSettings("removed_filter")))
         advanceUntilIdle()
         assertEquals("none", vm.uiState.value.filterId)
     }
@@ -72,7 +94,7 @@ class CameraViewModelTest {
     @Test
     fun `selecting a filter updates state and persists it`() = runTest(dispatcher) {
         val settings = FakeSettings()
-        val vm = CameraViewModel(settings, FakeSaver())
+        val vm = viewModel(settings)
         advanceUntilIdle()
         vm.selectFilter("sepia")
         assertEquals("sepia", vm.uiState.value.filterId)
@@ -83,7 +105,7 @@ class CameraViewModelTest {
     @Test
     fun `unknown filter id is ignored`() = runTest(dispatcher) {
         val settings = FakeSettings(CameraSettings("invert"))
-        val vm = CameraViewModel(settings, FakeSaver())
+        val vm = viewModel(settings)
         advanceUntilIdle()
         vm.selectFilter("nope")
         advanceUntilIdle()
@@ -94,7 +116,7 @@ class CameraViewModelTest {
     @Test
     fun `toggling the camera flips facing, persists it and clears stale fps`() = runTest(dispatcher) {
         val settings = FakeSettings()
-        val vm = CameraViewModel(settings, FakeSaver())
+        val vm = viewModel(settings)
         advanceUntilIdle()
         vm.onFrameStats(30.0, 33.3)
         vm.toggleCamera()
@@ -110,7 +132,7 @@ class CameraViewModelTest {
     @Test
     fun `capture saves the frame and reports where`() = runTest(dispatcher) {
         val saver = FakeSaver()
-        val vm = CameraViewModel(FakeSettings(), saver)
+        val vm = viewModel(saver = saver)
         advanceUntilIdle()
         assertTrue(vm.onShutter())
         assertEquals(CaptureStatus.Saving, vm.uiState.value.capture)
@@ -125,7 +147,7 @@ class CameraViewModelTest {
 
     @Test
     fun `save failure is reported and shutter works again`() = runTest(dispatcher) {
-        val vm = CameraViewModel(FakeSettings(), FakeSaver(failure = IOException("disk full")))
+        val vm = viewModel(saver = FakeSaver(failure = IOException("disk full")))
         advanceUntilIdle()
         vm.onShutter()
         vm.onFrameCaptured(frame)
@@ -133,4 +155,35 @@ class CameraViewModelTest {
         assertEquals(CaptureStatus.Failed("disk full"), vm.uiState.value.capture)
         assertTrue(vm.onShutter())
     }
+
+    @Test
+    fun `button pictures are rendered once and put in the state`() = runTest(dispatcher) {
+        val pictures = Filters.all.associate { it.id to stubBitmap() }
+        val source = FakeThumbnails(result = pictures)
+        val vm = viewModel(thumbnails = source)
+        assertTrue(vm.uiState.value.thumbnails.isEmpty())
+        advanceUntilIdle()
+        assertEquals(1, source.loads)
+        assertEquals(Filters.all.map { it.id }.toSet(), vm.uiState.value.thumbnails.keys)
+        vm.selectFilter("sepia")
+        vm.toggleCamera()
+        vm.onFrameStats(30.0, 33.3)
+        advanceUntilIdle()
+        assertEquals("no re-render on later events", 1, source.loads)
+        assertEquals(6, vm.uiState.value.thumbnails.size)
+    }
+
+    @Test
+    fun `failed rendering keeps the placeholders and the rest of the screen`() = runTest(dispatcher) {
+        val vm = viewModel(thumbnails = FakeThumbnails(failure = IllegalStateException("no EGL")))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isLoaded)
+        assertTrue(vm.uiState.value.thumbnails.isEmpty())
+    }
+
+    /** The ViewModel only stores the pictures; it never reads them. */
+    private fun stubBitmap(): ImageBitmap =
+        java.lang.reflect.Proxy.newProxyInstance(ImageBitmap::class.java.classLoader, arrayOf(ImageBitmap::class.java)) { _, _, _ ->
+            throw UnsupportedOperationException()
+        } as ImageBitmap
 }
