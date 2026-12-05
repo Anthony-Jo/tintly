@@ -13,7 +13,7 @@ data class CameraUiState(
     val fps: Double? = null,
     val frameMs: Double? = null,
     val capture: CaptureStatus = CaptureStatus.Idle,
-    /** Latest live thumbnail per filter id; a filter without one shows its placeholder colour. */
+    /** Button picture per filter id (the sample photo through that filter); until then a placeholder colour. */
     val thumbnails: Map<String, ImageBitmap> = emptyMap(),
 )
 

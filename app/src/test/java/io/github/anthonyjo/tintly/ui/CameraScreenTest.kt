@@ -37,7 +37,6 @@ class CameraScreenTest {
 
     private var state by mutableStateOf(CameraUiState(isLoaded = true))
     private var shutterPresses = 0
-    private val pickerVisibility = mutableListOf<Boolean>()
 
     // ImageBitmap(w, h) asks for a colour space Robolectric's Bitmap does not support.
     private fun bitmap(): ImageBitmap =
@@ -51,7 +50,6 @@ class CameraScreenTest {
                 onToggleCamera = { state = state.copy(facing = state.facing.toggled()) },
                 onShutter = { shutterPresses++ },
                 onCaptureStatusShown = { state = state.copy(capture = CaptureStatus.Idle) },
-                onFilterPickerVisible = { pickerVisibility += it },
             ) { modifier -> Box(modifier.background(Color.DarkGray)) }
         }
     }
@@ -103,7 +101,7 @@ class CameraScreenTest {
     fun placeholdersShowUntilThumbnailsArrive() {
         setScreen()
         // Items sit inside a clickable Column, which merges their semantics: query the unmerged tree.
-        // Before the first camera frame: a solid placeholder per filter, never an icon.
+        // Before the sample photo is rendered: a solid placeholder per filter, never an icon.
         Filters.all.forEach { compose.onAllNodesWithTag("placeholder:${it.id}", useUnmergedTree = true).onFirst().assertExists() }
         compose.onAllNodesWithTag("thumbnail:none", useUnmergedTree = true).assertCountEquals(0)
 
@@ -123,28 +121,5 @@ class CameraScreenTest {
         compose.onAllNodesWithTag("thumbnail:sepia", useUnmergedTree = true).onFirst().assertExists()
         compose.onAllNodesWithTag("placeholder:sepia", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithTag("placeholder:invert", useUnmergedTree = true).onFirst().assertExists()
-    }
-
-    @Test
-    fun pickerReportsWhenItIsOnScreenAndWhenItLeaves() {
-        var showScreen by mutableStateOf(true)
-        compose.setContent {
-            if (showScreen) {
-                CameraScreen(
-                    state = state,
-                    onSelectFilter = {},
-                    onToggleCamera = {},
-                    onShutter = {},
-                    onCaptureStatusShown = {},
-                    onFilterPickerVisible = { pickerVisibility += it },
-                ) { modifier -> Box(modifier.background(Color.DarkGray)) }
-            }
-        }
-        compose.waitForIdle()
-        assertEquals(listOf(true), pickerVisibility)
-
-        showScreen = false
-        compose.waitForIdle()
-        assertEquals(listOf(true, false), pickerVisibility)
     }
 }

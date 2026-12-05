@@ -27,21 +27,9 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.anthonyjo.tintly.filter.CameraFacing
 
-/** Lets the screen talk to the renderer that [CameraPreview] owns. */
+/** Lets the screen trigger a capture on the renderer that [CameraPreview] owns. */
 class PreviewController {
     internal var renderer: FilterRenderer? = null
-        set(value) {
-            field = value
-            value?.setPickerVisible(pickerVisible)
-        }
-
-    private var pickerVisible = true
-
-    /** Thumbnails are only rendered while the filter picker is on screen. */
-    fun setPickerVisible(visible: Boolean) {
-        pickerVisible = visible
-        renderer?.setPickerVisible(visible)
-    }
 
     /** False when no preview is attached. */
     fun capture(): Boolean {
@@ -87,12 +75,10 @@ fun CameraPreview(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
-                    renderer.setInForeground(true)
                     glView.onResume()
                     resumeCount++
                 }
                 Lifecycle.Event.ON_PAUSE -> {
-                    renderer.setInForeground(false)
                     glView.onPause()
                     renderer.onContextLost()
                 }

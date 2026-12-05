@@ -66,7 +66,6 @@ fun CameraScreen(
     onShutter: () -> Unit,
     onCaptureStatusShown: () -> Unit,
     modifier: Modifier = Modifier,
-    onFilterPickerVisible: (Boolean) -> Unit = {},
     filters: List<FilterSpec> = Filters.all,
     preview: @Composable (Modifier) -> Unit,
 ) {
@@ -171,7 +170,6 @@ fun CameraScreen(
                 selectedId = currentSpec.id,
                 thumbnails = state.thumbnails,
                 onSelect = onSelectFilter,
-                onVisibilityChanged = onFilterPickerVisible,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(4.dp))

@@ -72,4 +72,18 @@ class FiltersTest {
         assertEquals(expected, ShaderSource.fragment(Filters.INVERT))
         assertTrue(ShaderSource.VERTEX.startsWith("#version 100\n"))
     }
+
+    @Test
+    fun `image shader has the same filter body on a plain 2D texture`() {
+        Filters.all.forEach { spec ->
+            val camera = ShaderSource.fragment(spec)
+            val image = ShaderSource.fragment(spec, input = ShaderSource.Input.IMAGE)
+            assertEquals(
+                spec.id,
+                camera.replace("#extension GL_OES_EGL_image_external : require\n", "").replace("samplerExternalOES", "sampler2D"),
+                image,
+            )
+            assertTrue(spec.id, "samplerExternalOES" !in image && "GL_OES_EGL_image_external" !in image)
+        }
+    }
 }

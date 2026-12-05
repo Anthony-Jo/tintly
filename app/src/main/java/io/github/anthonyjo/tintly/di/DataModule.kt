@@ -12,9 +12,11 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.anthonyjo.tintly.data.DataStoreSettingsRepository
+import io.github.anthonyjo.tintly.data.FilterThumbnailSource
 import io.github.anthonyjo.tintly.data.LegacySettings
 import io.github.anthonyjo.tintly.data.MediaStorePhotoSaver
 import io.github.anthonyjo.tintly.data.PhotoSaver
+import io.github.anthonyjo.tintly.data.SamplePhotoThumbnailSource
 import io.github.anthonyjo.tintly.data.SettingsRepository
 import javax.inject.Singleton
 
@@ -27,6 +29,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun bindPhotoSaver(impl: MediaStorePhotoSaver): PhotoSaver
+
+    @Binds
+    abstract fun bindFilterThumbnailSource(impl: SamplePhotoThumbnailSource): FilterThumbnailSource
 
     companion object {
         @Provides

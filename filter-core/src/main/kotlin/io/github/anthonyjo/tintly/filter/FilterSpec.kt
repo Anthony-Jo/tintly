@@ -31,8 +31,8 @@ data class FilterParam(
  * @param nameKey key of the display name (Android maps it to a string resource)
  * @param shaderBody GLSL statements that read `color` (the camera texel) and write `gl_FragColor`.
  *   `{{key}}` placeholders are filled from [params].
- * @param placeholderRgb solid colour (0xRRGGBB) the picker shows until the first live thumbnail
- *   of this filter is ready
+ * @param placeholderRgb solid colour (0xRRGGBB) the picker shows until this filter's button image
+ *   has been rendered from the sample photo
  */
 data class FilterSpec(
     val id: String,
