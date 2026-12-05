@@ -8,4 +8,15 @@
     <string name="filter_title_vignette">Vignette</string>
     <string name="filter_title_posterize">Posterize</string>
 
+    <string name="current_filter">Filter: %1$s</string>
+    <string name="fps_measuring">— FPS</string>
+    <string name="shutter">Take photo</string>
+    <string name="switch_camera">Switch camera</string>
+    <string name="capture_saved">Saved to Pictures/Tintly</string>
+    <string name="capture_failed">Could not save the photo</string>
+
+    <string name="permission_title">Camera permission needed</string>
+    <string name="permission_message">Tintly needs the camera to show the filtered preview. Allow it in Settings to continue.</string>
+    <string name="permission_open_settings">Open Settings</string>
+    <string name="permission_close">Close</string>
 </resources>

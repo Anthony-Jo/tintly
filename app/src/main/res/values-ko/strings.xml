@@ -1,0 +1,12 @@
+<resources>
+    <string name="current_filter">필터: %1$s</string>
+    <string name="shutter">사진 촬영</string>
+    <string name="switch_camera">카메라 전환</string>
+    <string name="capture_saved">Pictures/Tintly에 저장됨</string>
+    <string name="capture_failed">사진을 저장하지 못했습니다</string>
+
+    <string name="permission_title">카메라 권한 필요</string>
+    <string name="permission_message">필터 미리보기를 보여 주려면 카메라 권한이 필요합니다. 설정에서 권한을 허용해 주세요.</string>
+    <string name="permission_open_settings">설정으로 이동</string>
+    <string name="permission_close">닫기</string>
+</resources>

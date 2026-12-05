@@ -68,7 +68,7 @@ data class FilterSpec(
 
     companion object {
         private val ID_PATTERN = Regex("[a-z][a-z0-9_]*")
-        private val PLACEHOLDER = Regex("\\{\\{([a-zA-Z0-9_]+)}}")
+        private val PLACEHOLDER = Regex("\\{\\{([a-zA-Z0-9_]+)\\}\\}")
 
         internal fun placeholdersIn(body: String): Set<String> =
             PLACEHOLDER.findAll(body).map { it.groupValues[1] }.toSet()
