@@ -11,7 +11,7 @@
 | 4 | 별개 앱으로 설치 | `adb shell pm list packages | grep tintly` | ✅ `package:io.github.anthonyjo.tintly` 로 설치됨(targetSdk 37) |
 | 5 | 출발점 태그 | `git ls-remote --tags origin v0-assignment` → 38a6534 | ✅ `refs/tags/v0-assignment^{}` → 38a6534fbc8c |
 | 6 | local.properties 미추적 | `git ls-files local.properties` 결과 없음 | ✅ `git ls-files local.properties` 결과 없음 |
-| 7 | 변경 전후 스크린샷 | docs/images/ 에 before/after 1장씩 | ⏳ after 스크린샷 촬영 완료(로컬). 카메라에 실내가 찍혀 공개 저장소에 올릴지 확인 대기. before 스크린샷 없음 |
+| 7 | 변경 전후 스크린샷 | docs/images/ 에 before/after 1장씩 | ✅ after: [docs/images/after-stage1.png](../images/after-stage1.png) (Z Flip5, Grayscale, 540×1320, 메타데이터 제거). before: [docs/origin/assignment-writeup.md](../origin/assignment-writeup.md)의 과제 제출 스크린샷 |
 
 ## 기록
 - 2026-12-05 빌드 도구 최신화 (작업 시점 Maven 메타데이터·Gradle 공식 버전 기준 최신 안정판)
