@@ -24,6 +24,16 @@ class FilterSpecTest {
     }
 
     @Test
+    fun `placeholder colour must be plain RGB`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            FilterSpec("x", "x", "gl_FragColor = color;", placeholderRgb = 0x1000000)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            FilterSpec("x", "x", "gl_FragColor = color;", placeholderRgb = -1)
+        }
+    }
+
+    @Test
     fun `custom values are substituted as GLSL floats`() {
         val body = Filters.POSTERIZE.resolveBody(mapOf("levels" to 4f))
         assertEquals(true, body.startsWith("float numColors = 4.0;"))
