@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.example.skjo.retrica"
+    namespace = "io.github.anthonyjo.tintly"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.example.skjo.retrica"
+        applicationId = "io.github.anthonyjo.tintly"
         minSdk = 24
         targetSdk = 34
         versionCode = 1

@@ -1,12 +1,12 @@
-package com.example.skjo.retrica.ui.main.filter
+package io.github.anthonyjo.tintly.ui.main.filter
 
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
-import com.example.skjo.retrica.databinding.ItemFilterBinding
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.databinding.ItemFilterBinding
+import io.github.anthonyjo.tintly.model.FilterType
 
 /**
  * Camera Filter 변경 UI RecyclerView Adapter.

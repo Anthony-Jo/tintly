@@ -1,6 +1,6 @@
-package com.example.skjo.retrica.model
+package io.github.anthonyjo.tintly.model
 
-import com.example.skjo.retrica.R
+import io.github.anthonyjo.tintly.R
 
 /**
  * 필터의 종류를 정의하는 열거형 클래스.

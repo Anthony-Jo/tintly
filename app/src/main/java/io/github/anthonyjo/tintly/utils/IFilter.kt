@@ -1,7 +1,7 @@
-package com.example.skjo.retrica.utils
+package io.github.anthonyjo.tintly.utils
 
 import androidx.camera.core.Preview
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.model.FilterType
 
 /**
  * 카메라 필터 구현을 위한 범용 인터페이스.

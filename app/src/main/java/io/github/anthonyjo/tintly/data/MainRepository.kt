@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.data
+package io.github.anthonyjo.tintly.data
 
 import javax.inject.Inject
 

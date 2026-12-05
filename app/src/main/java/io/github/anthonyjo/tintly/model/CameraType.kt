@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.model
+package io.github.anthonyjo.tintly.model
 
 import androidx.camera.core.CameraSelector
 

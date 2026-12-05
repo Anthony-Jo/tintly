@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.ui
+package io.github.anthonyjo.tintly.ui
 
 import android.Manifest
 import android.content.Intent
@@ -17,7 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.viewbinding.ViewBinding
-import com.example.skjo.retrica.ui.splash.SplashActivity
+import io.github.anthonyjo.tintly.ui.splash.SplashActivity
 
 abstract class BaseActivity<B : ViewBinding> : AppCompatActivity() {
 

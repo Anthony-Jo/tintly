@@ -1,12 +1,12 @@
-package com.example.skjo.retrica.ui.main
+package io.github.anthonyjo.tintly.ui.main
 
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.skjo.retrica.data.SharedPrefWrapper
-import com.example.skjo.retrica.model.CameraType
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.data.SharedPrefWrapper
+import io.github.anthonyjo.tintly.model.CameraType
+import io.github.anthonyjo.tintly.model.FilterType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

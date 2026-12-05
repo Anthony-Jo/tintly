@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.di
+package io.github.anthonyjo.tintly.di
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -16,6 +16,6 @@ object PrefModule {
     @Singleton
     @Provides
     fun provideSharedPreferences(@ApplicationContext context: Context): SharedPreferences {
-        return context.getSharedPreferences("retrica_pref", Context.MODE_PRIVATE)
+        return context.getSharedPreferences("tintly_pref", Context.MODE_PRIVATE)
     }
 }

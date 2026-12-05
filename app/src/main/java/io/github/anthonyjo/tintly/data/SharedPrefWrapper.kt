@@ -1,11 +1,11 @@
-package com.example.skjo.retrica.data
+package io.github.anthonyjo.tintly.data
 
 import android.content.SharedPreferences
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.model.FilterType
 import javax.inject.Inject
 import javax.inject.Singleton
 import androidx.core.content.edit
-import com.example.skjo.retrica.model.CameraType
+import io.github.anthonyjo.tintly.model.CameraType
 
 @Singleton // Hilt가 이 클래스도 싱글톤으로 관리하도록 합니다.
 class SharedPrefWrapper @Inject constructor(

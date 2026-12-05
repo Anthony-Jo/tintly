@@ -1,6 +1,6 @@
-package com.example.skjo.retrica.ui.main.filter
+package io.github.anthonyjo.tintly.ui.main.filter
 
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.model.FilterType
 
 data class FilterItem(
     val name: Int,

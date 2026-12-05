@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.utils
+package io.github.anthonyjo.tintly.utils
 
 import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
@@ -7,7 +7,7 @@ import android.opengl.GLSurfaceView
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.core.content.ContextCompat
-import com.example.skjo.retrica.model.FilterType
+import io.github.anthonyjo.tintly.model.FilterType
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer

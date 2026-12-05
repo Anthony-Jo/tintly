@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.ui.main
+package io.github.anthonyjo.tintly.ui.main
 
 import android.opengl.GLSurfaceView
 import android.os.Bundle
@@ -17,12 +17,12 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
-import com.example.skjo.retrica.databinding.ActivityMainBinding
-import com.example.skjo.retrica.model.CameraType
-import com.example.skjo.retrica.ui.BaseActivity
-import com.example.skjo.retrica.ui.main.filter.FilterAdapter
-import com.example.skjo.retrica.utils.GLRenderer
-import com.example.skjo.retrica.utils.IFilter
+import io.github.anthonyjo.tintly.databinding.ActivityMainBinding
+import io.github.anthonyjo.tintly.model.CameraType
+import io.github.anthonyjo.tintly.ui.BaseActivity
+import io.github.anthonyjo.tintly.ui.main.filter.FilterAdapter
+import io.github.anthonyjo.tintly.utils.GLRenderer
+import io.github.anthonyjo.tintly.utils.IFilter
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch

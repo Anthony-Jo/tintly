@@ -1,4 +1,4 @@
-package com.example.skjo.retrica
+package io.github.anthonyjo.tintly
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp

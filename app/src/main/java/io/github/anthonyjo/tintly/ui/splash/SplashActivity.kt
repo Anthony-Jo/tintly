@@ -1,4 +1,4 @@
-package com.example.skjo.retrica.ui.splash
+package io.github.anthonyjo.tintly.ui.splash
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -10,9 +10,9 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.example.skjo.retrica.databinding.ActivitySplashBinding
-import com.example.skjo.retrica.ui.BaseActivity
-import com.example.skjo.retrica.ui.main.MainActivity
+import io.github.anthonyjo.tintly.databinding.ActivitySplashBinding
+import io.github.anthonyjo.tintly.ui.BaseActivity
+import io.github.anthonyjo.tintly.ui.main.MainActivity
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : BaseActivity<ActivitySplashBinding>() {
