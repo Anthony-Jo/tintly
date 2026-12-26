@@ -33,7 +33,7 @@
 ## 한국어
 
 ### 무엇을 하나
-CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리해 필터를 적용합니다. 필터 6종(원본·흑백·세피아·반전·비네트·포스터), 전·후면 전환, 실시간 FPS·프레임 시간 표시, 필터가 적용된 사진 촬영·저장(Pictures/Tintly), 마지막 설정 복원을 지원합니다. UI는 Jetpack Compose이고, 화면·상태·설정은 Kotlin Multiplatform `:shared` 모듈에, 필터 정의는 플랫폼 코드가 없는 `:filter-core` 모듈에 있습니다. iOS 앱은 이 모듈 위에서 만드는 중입니다.
+CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리해 필터를 적용합니다. 필터 6종(원본·흑백·세피아·반전·비네트·포스터), 전·후면 전환, 실시간 FPS·프레임 시간 표시, 필터가 적용된 사진 촬영·저장(Pictures/Tintly), 마지막 설정 복원을 지원합니다. UI는 Jetpack Compose이고, 화면·상태·설정은 Kotlin Multiplatform `:shared` 모듈에, 필터 정의는 플랫폼 코드가 없는 `:filter-core` 모듈에 있습니다. iOS 앱(`iosApp`)은 같은 화면과 필터를 쓰며 만드는 중입니다. 지금은 미리보기와 필터까지 있고, 사진 저장은 아직 없습니다.
 
 ### 로드맵
 | 단계 | 내용 | 상태 |
@@ -47,7 +47,7 @@ CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리
 ### 구조 (현재)
 ```
 :filter-core (KMP: JVM, iOS)
-  FilterSpec · Filters · ShaderSource(GLSL) · FilterCarousel · FrameStats
+  FilterSpec · Filters · ShaderSource(GLSL) · MetalShaderSource(MSL) · FilterCarousel · FrameStats
 
 :shared (KMP + Compose Multiplatform)
   commonMain   CameraScreen · FilterPicker ◀── CameraViewModel (StateFlow<CameraUiState>) ◀── DataStore
@@ -56,8 +56,12 @@ CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리
                                                           │ glReadPixels (셔터)
                                                           ▼
                                                    MediaStore Pictures/Tintly
+  iosMain      권한 · 버튼 이미지 · Compose 화면 ◀─▶ Swift 카메라 인터페이스
 :app (Android)
   BaseApplication (Koin) · MainActivity (SplashScreen) ─▶ :shared
+
+iosApp (Xcode, Swift)
+  AVCaptureSession ─▶ CVMetalTextureCache ─▶ FilterRenderer (Metal) ─▶ 화면
 ```
 기술 선택 이유(CameraX vs Camera2, GPU 셰이더 vs CPU 버퍼)와 성능 최적화 내용은 [출발점 문서](docs/origin/assignment-writeup.md)에 있습니다.
 
@@ -69,12 +73,14 @@ AI 코딩 에이전트와 함께 개발합니다. 단계마다 먼저 **작업�
 ### 빌드
 Android Studio 최신 안정 버전에서 열고 `app`을 실행합니다. 최소 Android 7.0 (API 24). 테스트: `./gradlew :filter-core:allTests :shared:allTests` (필터 모듈, ViewModel, DataStore, Robolectric Compose UI 테스트. iOS 시뮬레이터 테스트는 Mac과 Xcode 필요).
 
+iOS(만드는 중): Xcode에서 `iosApp/iosApp.xcodeproj`를 열고 `Tintly`를 실행합니다. 최소 iOS 16. iPhone에 설치하려면 `iosApp/Configuration/Local.xcconfig.example`을 `Local.xcconfig`로 복사해 팀 ID를 넣습니다.
+
 ---
 
 ## English
 
 ### What it does
-Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, a live FPS and frame-time overlay, filtered photo capture to Pictures/Tintly, and restoring the last-used settings. The UI is Jetpack Compose; screens, state and settings live in `:shared`, a Kotlin Multiplatform module, and filter definitions in `:filter-core`, which has no platform code. The iOS app on top of them is in progress.
+Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, a live FPS and frame-time overlay, filtered photo capture to Pictures/Tintly, and restoring the last-used settings. The UI is Jetpack Compose; screens, state and settings live in `:shared`, a Kotlin Multiplatform module, and filter definitions in `:filter-core`, which has no platform code. The iOS app (`iosApp`) uses the same screens and filters and is in progress: it has the filtered preview but does not save photos yet.
 
 ### Origin
 Started as a 3-day hiring assignment in February 2026. The original state is preserved at tag `v0-assignment` and in [docs/origin](docs/origin/assignment-writeup.md) (Korean).

@@ -1,0 +1,8 @@
+// Shared build settings. Your signing team goes into Local.xcconfig, which git ignores.
+#include? "Local.xcconfig"
+
+PRODUCT_NAME = Tintly
+PRODUCT_BUNDLE_IDENTIFIER = io.github.anthonyjo.tintly
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+IPHONEOS_DEPLOYMENT_TARGET = 16.0

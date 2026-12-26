@@ -34,7 +34,7 @@ enum class PermissionStatus { Requesting, Granted, Denied }
 fun PermissionGate(
     status: PermissionStatus,
     onOpenSettings: () -> Unit,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     content: @Composable () -> Unit,
 ) {
     when (status) {
@@ -45,7 +45,7 @@ fun PermissionGate(
 }
 
 @Composable
-fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onClose: () -> Unit) {
+fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onClose: (() -> Unit)?) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -69,6 +69,7 @@ fun PermissionDeniedScreen(onOpenSettings: () -> Unit, onClose: () -> Unit) {
         )
         Spacer(Modifier.height(24.dp))
         Button(onClick = onOpenSettings) { Text(stringResource(Res.string.permission_open_settings)) }
-        TextButton(onClick = onClose) { Text(stringResource(Res.string.permission_close), color = Color.White) }
+        // Null where apps do not close themselves (iOS).
+        if (onClose != null) TextButton(onClick = onClose) { Text(stringResource(Res.string.permission_close), color = Color.White) }
     }
 }

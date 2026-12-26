@@ -1,0 +1,210 @@
+import AVFoundation
+import CoreVideo
+import Metal
+import QuartzCore
+import Shared
+import UIKit
+
+/// AVFoundation frames through `FilterRenderer` onto a Metal layer. Capture, drawing and all
+/// state below run on `queue`; the public methods may be called from any thread.
+final class CameraEngine: NSObject, IosCameraEngine {
+    let view: UIView
+    private let layer: CAMetalLayer
+    private let renderer: FilterRenderer?
+    private let listener: IosCameraListener
+    private let queue = DispatchQueue(label: "tintly.camera", qos: .userInteractive)
+
+    // Queue state
+    private let session = AVCaptureSession()
+    private let output = AVCaptureVideoDataOutput()
+    private var textureCache: CVMetalTextureCache?
+    private var isRunning = false
+    private var configuredFront: Bool?
+    private var filterId = Filters.shared.default_.id
+    private let displayStats = FrameStats(capacity: 30)
+    private let perfStats = FrameStats(capacity: 600)
+    private var lastDisplayReport = 0.0
+    private var lastPerfReport = 0.0
+    private var stillTimer: DispatchSourceTimer?
+
+    init(renderer: FilterRenderer?, listener: IosCameraListener) {
+        let view = MetalPreviewView(device: renderer?.device)
+        self.view = view
+        self.layer = view.metalLayer
+        self.renderer = renderer
+        self.listener = listener
+        super.init()
+        if let device = renderer?.device {
+            CVMetalTextureCacheCreate(nil, nil, device, nil, &textureCache)
+        }
+        output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        output.alwaysDiscardsLateVideoFrames = true
+        output.setSampleBufferDelegate(self, queue: queue)
+    }
+
+    func start(front: Bool) {
+        queue.async { [self] in
+            isRunning = true
+            resetStats()
+            guard let camera = Self.camera(front: front) else {
+                startStillPicture()
+                return
+            }
+            if configuredFront != front { configure(camera, front: front) }
+            if !session.isRunning { session.startRunning() }
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in
+            isRunning = false
+            stillTimer?.cancel()
+            stillTimer = nil
+            if session.isRunning { session.stopRunning() }
+        }
+    }
+
+    func setFilter(id: String) {
+        queue.async { [self] in
+            filterId = id
+            resetStats()
+        }
+    }
+
+    // MARK: - Camera
+
+    private static func camera(front: Bool) -> AVCaptureDevice? {
+        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back)
+    }
+
+    private func configure(_ camera: AVCaptureDevice, front: Bool) {
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.inputs.forEach(session.removeInput)
+        configuredFront = nil
+        do {
+            let input = try AVCaptureDeviceInput(device: camera)
+            guard session.canAddInput(input) else { throw CocoaError(.featureUnsupported) }
+            // The filters work on sRGB values, like Android's; do not switch to wide colour.
+            session.automaticallyConfiguresCaptureDeviceForWideColor = false
+            session.addInput(input)
+            if !session.outputs.contains(output) {
+                guard session.canAddOutput(output) else { throw CocoaError(.featureUnsupported) }
+                session.addOutput(output)
+            }
+            try select4by3Format(on: camera)
+            orient(front: front)
+            configuredFront = front
+        } catch {
+            NSLog("Tintly: could not open the \(front ? "front" : "back") camera: \(error)")
+        }
+    }
+
+    /// 1440x1920 upright at 30 fps, the same 3:4 picture as Android's preview.
+    private func select4by3Format(on camera: AVCaptureDevice) throws {
+        let format = camera.formats.first { format in
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            let subtype = CMFormatDescriptionGetMediaSubType(format.formatDescription)
+            return size.width == 1920 && size.height == 1440
+                && subtype == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+                && format.supportedColorSpaces.contains(.sRGB)
+                && format.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }
+        }
+        guard let format else {
+            session.sessionPreset = .photo
+            return
+        }
+        try camera.lockForConfiguration()
+        defer { camera.unlockForConfiguration() }
+        camera.activeFormat = format // also sets the session preset to inputPriority
+        camera.activeColorSpace = .sRGB
+        camera.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+        camera.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+    }
+
+    /// Upright portrait frames; the front camera is mirrored, as on Android.
+    private func orient(front: Bool) {
+        guard let connection = output.connection(with: .video) else { return }
+        if #available(iOS 17.0, *) {
+            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
+        } else if connection.isVideoOrientationSupported {
+            connection.videoOrientation = .portrait
+        }
+        if connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = front
+        }
+    }
+
+    // MARK: - Drawing
+
+    /// `keepAlive` holds the camera's buffer until the GPU has read it.
+    private func draw(_ source: MTLTexture, keepAlive: AnyObject?) {
+        let start = CACurrentMediaTime()
+        guard isRunning, let renderer,
+              layer.drawableSize.width > 0,
+              let drawable = layer.nextDrawable(),
+              let commands = renderer.queue.makeCommandBuffer() else { return }
+        renderer.encode(source, filterId: filterId, to: drawable.texture, in: commands)
+        commands.addCompletedHandler { _ in withExtendedLifetime(keepAlive) {} }
+        commands.present(drawable)
+        commands.commit()
+        recordStats(start: start, end: CACurrentMediaTime())
+    }
+
+    private func resetStats() {
+        displayStats.reset()
+        perfStats.reset()
+        lastPerfReport = CACurrentMediaTime()
+    }
+
+    private func recordStats(start: Double, end: Double) {
+        let timestamp = Int64(start * 1e9)
+        let duration = Int64((end - start) * 1e9)
+        displayStats.onFrame(timestampNs: timestamp, drawDurationNs: duration)
+        perfStats.onFrame(timestampNs: timestamp, drawDurationNs: duration)
+        if start - lastDisplayReport >= 0.5 {
+            lastDisplayReport = start
+            if let summary = displayStats.summary() { listener.onFrameStats(summary: summary) }
+        }
+        if start - lastPerfReport >= 5 {
+            lastPerfReport = start
+            if let s = perfStats.summary() {
+                NSLog("TintlyPerf filter=%@ frames=%d fps=%.2f avgFrameMs=%.2f p95FrameMs=%.2f avgDrawMs=%.3f size=%.0fx%.0f",
+                      filterId, s.frames, s.fps, s.avgFrameMs, s.p95FrameMs, s.avgDrawMs,
+                      layer.drawableSize.width, layer.drawableSize.height)
+            }
+            perfStats.reset()
+        }
+    }
+
+    // MARK: - Simulator
+
+    /// No camera (the simulator): show the bundled sample photo at 30 fps instead.
+    private func startStillPicture() {
+        guard stillTimer == nil, let renderer,
+              let image = UIImage(data: SamplePhoto.shared.data())?.cgImage,
+              let texture = renderer.makeTexture(from: image) else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 1.0 / 30)
+        timer.setEventHandler { [weak self] in
+            autoreleasepool { self?.draw(texture, keepAlive: nil) }
+        }
+        stillTimer = timer
+        timer.resume()
+    }
+}
+
+extension CameraEngine: AVCaptureVideoDataOutputSampleBufferDelegate {
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard isRunning, let textureCache, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        autoreleasepool {
+            var cached: CVMetalTexture?
+            CVMetalTextureCacheCreateTextureFromImage(
+                nil, textureCache, pixels, nil, FilterRenderer.pixelFormat,
+                CVPixelBufferGetWidth(pixels), CVPixelBufferGetHeight(pixels), 0, &cached)
+            guard let cached, let texture = CVMetalTextureGetTexture(cached) else { return }
+            draw(texture, keepAlive: cached)
+        }
+    }
+}

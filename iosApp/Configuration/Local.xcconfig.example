@@ -1,0 +1,3 @@
+// Copy to Local.xcconfig and fill in your own team ID (Xcode > Settings > Accounts).
+// Local.xcconfig is ignored by git: never commit a team ID to this public repository.
+DEVELOPMENT_TEAM =
