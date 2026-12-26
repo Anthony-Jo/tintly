@@ -1,7 +1,7 @@
 # Tintly
 
-**실시간 카메라 필터 앱 · Android → Kotlin Multiplatform + iOS로 확장 중**
-*Real-time camera filter app, growing from Android into Kotlin Multiplatform + iOS*
+**실시간 카메라 필터 앱 · Android · iOS (Kotlin Multiplatform)**
+*Real-time camera filter app for Android and iOS, built with Kotlin Multiplatform*
 
 > 2026-02 레트리카(Retrica) 채용 과제(3일)로 만든 Android 필터 카메라에서 출발한 개인 프로젝트입니다. 출발 시점 코드는 태그 [`v0-assignment`](../../tree/v0-assignment), 제출 문서는 [docs/origin](docs/origin/assignment-writeup.md)에 보존했습니다.
 
@@ -46,7 +46,7 @@ CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리
 | 0 | 채용 과제 제출본 (Kotlin, XML, MVVM, Hilt, CameraX, OpenGL ES) | ✅ `v0-assignment` |
 | 1 | 이름·패키지 정리, 빌드 도구 최신화 | ✅ |
 | 2 | Jetpack Compose 전환, 필터 엔진 모듈 분리, 사진 촬영·저장, 테스트·성능 측정 | ✅ [검증문서](docs/verification/02-compose-engine.md) |
-| 3 | Kotlin Multiplatform 공유 모듈 + Compose Multiplatform iOS 앱 (AVFoundation + Metal 필터) | ⏳ |
+| 3 | Kotlin Multiplatform 공유 모듈 + Compose Multiplatform iOS 앱 (AVFoundation + Metal 필터) | ✅ [검증문서](docs/verification/05-kmp-ios.md) |
 | 4 | (선택) Ktor 필터 프리셋 공유 서버 | ⏳ |
 
 ### 구조 (현재)
@@ -78,14 +78,14 @@ AI 코딩 에이전트와 함께 개발합니다. 단계마다 먼저 **작업�
 ### 빌드
 Android Studio 최신 안정 버전에서 열고 `app`을 실행합니다. 최소 Android 7.0 (API 24). 테스트: `./gradlew :filter-core:allTests :shared:allTests` (필터 모듈, ViewModel, DataStore, Robolectric Compose UI 테스트. iOS 시뮬레이터 테스트는 Mac과 Xcode 필요).
 
-iOS(만드는 중): Xcode에서 `iosApp/iosApp.xcodeproj`를 열고 `Tintly`를 실행합니다. 최소 iOS 16. iPhone에 설치하려면 `iosApp/Configuration/Local.xcconfig.example`을 `Local.xcconfig`로 복사해 팀 ID를 넣습니다.
+iOS: Xcode에서 `iosApp/iosApp.xcodeproj`를 열고 `Tintly`를 실행합니다. 최소 iOS 16. iPhone에 설치하려면 `iosApp/Configuration/Local.xcconfig.example`을 `Local.xcconfig`로 복사해 팀 ID를 넣습니다.
 
 ---
 
 ## English
 
 ### What it does
-Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, a live FPS and frame-time overlay, filtered photo capture to Pictures/Tintly, and restoring the last-used settings. The UI is Jetpack Compose; screens, state and settings live in `:shared`, a Kotlin Multiplatform module, and filter definitions in `:filter-core`, which has no platform code. The iOS app (`iosApp`) uses the same screens and filters and is in progress: it has the filtered preview and saves photos to the Photos app.
+Applies filters in real time by running CameraX preview frames through OpenGL ES fragment shaders. Six filters (none, grayscale, sepia, invert, vignette, posterize), front/back camera switching, a live FPS and frame-time overlay, filtered photo capture to Pictures/Tintly, and restoring the last-used settings. The UI is Jetpack Compose; screens, state and settings live in `:shared`, a Kotlin Multiplatform module, and filter definitions in `:filter-core`, which has no platform code. The iOS app (`iosApp`) uses the same screens and filters and saves photos to the Photos app.
 
 ### Origin
 Started as a 3-day hiring assignment in February 2026. The original state is preserved at tag `v0-assignment` and in [docs/origin](docs/origin/assignment-writeup.md) (Korean).
@@ -93,7 +93,7 @@ Started as a 3-day hiring assignment in February 2026. The original state is pre
 ### Roadmap
 1. Rename and toolchain cleanup ✅
 2. Jetpack Compose UI, filter engine as a module, photo capture, tests and frame-time benchmarks ✅ ([verification](docs/verification/02-compose-engine.md): 29.8–29.9 fps for every filter on a Galaxy Z Flip5)
-3. Kotlin Multiplatform shared module + Compose Multiplatform iOS app (AVFoundation + Metal filters)
+3. Kotlin Multiplatform shared module + Compose Multiplatform iOS app (AVFoundation + Metal filters) ✅ ([verification](docs/verification/05-kmp-ios.md): 30 fps for every filter on an iPhone 14 Pro)
 4. (Optional) Ktor server for sharing filter presets
 
 ### How it is built
