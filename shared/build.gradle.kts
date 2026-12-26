@@ -20,9 +20,18 @@ kotlin {
         androidResources { enable = true }
         // Robolectric runs the Compose UI tests on the JVM.
         withHostTest { isIncludeAndroidResources = true }
+        // Compares the OpenGL ES filters with the shared reference on a real GPU.
+        withDeviceTest { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            binaryOption("bundleId", "io.github.anthonyjo.tintly.shared")
+            // Swift reads the filter list and the shader sources directly.
+            export(project(":filter-core"))
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -49,6 +58,14 @@ kotlin {
             implementation(libs.camera.core)
             implementation(libs.camera.camera2)
             implementation(libs.camera.lifecycle)
+        }
+        iosMain.dependencies {
+            implementation(libs.koin.compose.viewmodel)
+        }
+        getByName("androidDeviceTest").dependencies {
+            implementation(libs.junit)
+            implementation(libs.androidx.test.junit)
+            implementation(libs.androidx.test.runner)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)

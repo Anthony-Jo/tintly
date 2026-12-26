@@ -16,7 +16,7 @@ fun TintlyApp(
     viewModel: CameraViewModel,
     permission: PermissionStatus,
     onOpenSettings: () -> Unit,
-    onClose: () -> Unit,
+    onClose: (() -> Unit)?,
     preview: CameraPreviewSlot,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
