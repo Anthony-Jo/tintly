@@ -1,7 +1,17 @@
 package io.github.anthonyjo.tintly
 
 import android.app.Application
-import dagger.hilt.android.HiltAndroidApp
+import io.github.anthonyjo.tintly.di.androidModule
+import io.github.anthonyjo.tintly.di.sharedModule
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
 
-@HiltAndroidApp
-class BaseApplication : Application()
+class BaseApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKoin {
+            androidContext(this@BaseApplication)
+            modules(sharedModule, androidModule)
+        }
+    }
+}
