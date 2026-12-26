@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -64,6 +65,25 @@ class CameraScreenTest {
 
         compose.onNodeWithTag("currentFilter").assertTextEquals("Filter: Sepia")
         assertEquals("sepia", state.filterId)
+    }
+
+    /** With the clock stopped, a state change has to be announced by hand. */
+    private fun show(capture: CaptureStatus) = compose.runOnUiThread {
+        state = state.copy(capture = capture)
+        Snapshot.sendApplyNotifications()
+    }
+
+    @Test
+    fun flashFadesOutEvenWhenThePhotoIsSavedBeforeItEnds() {
+        setScreen()
+        compose.mainClock.autoAdvance = false
+        show(CaptureStatus.Saving)
+        compose.mainClock.advanceTimeBy(100)
+        compose.onAllNodesWithTag("flash").assertCountEquals(1)
+
+        show(CaptureStatus.Saved("somewhere"))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onAllNodesWithTag("flash").assertCountEquals(0)
     }
 
     @Test

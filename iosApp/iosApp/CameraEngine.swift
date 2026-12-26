@@ -20,6 +20,7 @@ final class CameraEngine: NSObject, IosCameraEngine {
     private var textureCache: CVMetalTextureCache?
     private var isRunning = false
     private var configuredFront: Bool?
+    private var captureRequested = false
     private var filterId = Filters.shared.default_.id
     private let displayStats = FrameStats(capacity: 30)
     private let perfStats = FrameStats(capacity: 600)
@@ -60,6 +61,10 @@ final class CameraEngine: NSObject, IosCameraEngine {
             isRunning = false
             stillTimer?.cancel()
             stillTimer = nil
+            if captureRequested {
+                captureRequested = false
+                listener.onPhotoFailed(reason: "Preview stopped")
+            }
             if session.isRunning { session.stopRunning() }
         }
     }
@@ -68,6 +73,16 @@ final class CameraEngine: NSObject, IosCameraEngine {
         queue.async { [self] in
             filterId = id
             resetStats()
+        }
+    }
+
+    func capture() {
+        queue.async { [self] in
+            if isRunning, renderer != nil {
+                captureRequested = true // taken from the next frame
+            } else {
+                listener.onPhotoFailed(reason: "Preview not ready")
+            }
         }
     }
 
@@ -150,6 +165,30 @@ final class CameraEngine: NSObject, IosCameraEngine {
         commands.present(drawable)
         commands.commit()
         recordStats(start: start, end: CACurrentMediaTime())
+        if captureRequested {
+            captureRequested = false
+            takePhoto(source, renderer: renderer)
+        }
+    }
+
+    /// The same filter and framing as the preview, at the camera's own resolution.
+    private func takePhoto(_ source: MTLTexture, renderer: FilterRenderer) {
+        let (width, height) = Self.photoSize(sourceWidth: source.width, sourceHeight: source.height)
+        // Waits for the GPU, so the camera's buffer is free again when this returns.
+        guard let bgra = renderer.renderToBytes(source, filterId: filterId, width: width, height: height) else {
+            listener.onPhotoFailed(reason: "Rendering failed")
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [listener] in
+            let rgba = FilterRenderer.rgbaBottomUp(fromBgraTopDown: bgra, width: width, height: height)
+            listener.onPhoto(rgbaBottomUp: rgba, width: Int32(width), height: Int32(height))
+        }
+    }
+
+    /// The largest upright 3:4 picture inside the source, matching the preview's shape.
+    static func photoSize(sourceWidth: Int, sourceHeight: Int) -> (width: Int, height: Int) {
+        let unit = min(sourceWidth / 3, sourceHeight / 4)
+        return (unit * 3, unit * 4)
     }
 
     private func resetStats() {
@@ -170,12 +209,24 @@ final class CameraEngine: NSObject, IosCameraEngine {
         if start - lastPerfReport >= 5 {
             lastPerfReport = start
             if let s = perfStats.summary() {
-                NSLog("TintlyPerf filter=%@ frames=%d fps=%.2f avgFrameMs=%.2f p95FrameMs=%.2f avgDrawMs=%.3f size=%.0fx%.0f",
+                NSLog("TintlyPerf filter=%@ frames=%d fps=%.2f avgFrameMs=%.2f p95FrameMs=%.2f avgDrawMs=%.3f size=%.0fx%.0f memMb=%.1f",
                       filterId, s.frames, s.fps, s.avgFrameMs, s.p95FrameMs, s.avgDrawMs,
-                      layer.drawableSize.width, layer.drawableSize.height)
+                      layer.drawableSize.width, layer.drawableSize.height, Self.memoryMb())
             }
             perfStats.reset()
         }
+    }
+
+    /// The figure Xcode's memory gauge shows (physical footprint).
+    private static func memoryMb() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
     }
 
     // MARK: - Simulator

@@ -16,11 +16,18 @@ interface IosCameraEngine {
     fun start(front: Boolean)
     fun stop()
     fun setFilter(id: String)
+
+    /** Answers with exactly one [IosCameraListener.onPhoto] or [IosCameraListener.onPhotoFailed]. */
+    fun capture()
 }
 
-/** Called from the camera queue. */
+/** Called from background queues. */
 interface IosCameraListener {
     fun onFrameStats(summary: FrameStats.Summary)
+
+    /** The filtered picture as tightly packed RGBA rows, bottom row first. */
+    fun onPhoto(rgbaBottomUp: NSData, width: Int, height: Int)
+    fun onPhotoFailed(reason: String)
 }
 
 /** Entry point the Swift app hands to [io.github.anthonyjo.tintly.initTintly]. */

@@ -77,6 +77,27 @@ final class FilterRenderer {
         return bytes
     }
 
+    /// The row and channel order the shared `CapturedFrame` uses.
+    static func rgbaBottomUp(fromBgraTopDown bgra: Data, width: Int, height: Int) -> Data {
+        let rowBytes = width * 4
+        var rgba = Data(count: bgra.count)
+        bgra.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
+            rgba.withUnsafeMutableBytes { (target: UnsafeMutableRawBufferPointer) in
+                for row in 0..<height {
+                    let from = row * rowBytes
+                    let to = (height - 1 - row) * rowBytes
+                    for pixel in stride(from: 0, to: rowBytes, by: 4) {
+                        target[to + pixel] = source[from + pixel + 2]
+                        target[to + pixel + 1] = source[from + pixel + 1]
+                        target[to + pixel + 2] = source[from + pixel]
+                        target[to + pixel + 3] = 255
+                    }
+                }
+            }
+        }
+        return rgba
+    }
+
     func makeTexture(from image: CGImage) -> MTLTexture? {
         let (width, height) = (image.width, image.height)
         var pixels = [UInt8](repeating: 0, count: width * height * 4)

@@ -11,6 +11,7 @@
     <string name="shutter">Take photo</string>
     <string name="switch_camera">Switch camera</string>
     <string name="capture_saved">Saved to Pictures/Tintly</string>
+    <string name="capture_saved_ios">Saved to Photos</string>
     <string name="capture_failed">Could not save the photo</string>
 
     <string name="permission_title">Camera permission needed</string>

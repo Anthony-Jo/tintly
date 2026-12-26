@@ -3,6 +3,7 @@
     <string name="shutter">사진 촬영</string>
     <string name="switch_camera">카메라 전환</string>
     <string name="capture_saved">Pictures/Tintly에 저장됨</string>
+    <string name="capture_saved_ios">사진 앱에 저장됨</string>
     <string name="capture_failed">사진을 저장하지 못했습니다</string>
 
     <string name="permission_title">카메라 권한 필요</string>
