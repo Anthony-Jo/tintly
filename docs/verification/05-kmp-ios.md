@@ -8,15 +8,54 @@
 ## 05-A. 공유 모듈로 옮기기
 | # | 확인 항목 | 방법 | 결과 |
 | --- | --- | --- | --- |
-| A1 | Android 빌드·테스트 | `./gradlew clean :app:assembleDebug` 와 전체 Android·JVM 테스트. 테스트 수가 지금(50개)보다 줄지 않음 | ⏳ |
-| A2 | iOS 쪽 테스트 | `:filter-core`·`:shared`의 `iosSimulatorArm64Test` 성공 | ⏳ |
-| A3 | 빌드 경고 | 새 경고 0건. 없앨 수 없는 의존성 경고는 원인과 함께 아래에 기록 | ⏳ |
-| A4 | 공통 코드 경계 | `commonMain`에서 `android.`, `java.`, `javax.`, `platform.` import 검색 결과 없음 | ⏳ |
-| A5 | Hilt 제거 | `git grep -iE "hilt\|dagger\|ksp"` 결과가 docs와 변경 이력 설명뿐 | ⏳ |
-| A6 | 셰이더 불변 | 기존 `FiltersTest`의 GLSL 글자 단위 비교 통과 | ⏳ |
-| A7 | 설정 보존 | Z Flip5: 병합 전 빌드에서 포스터·전면 선택 → 새 빌드로 덮어 설치 → 그대로 복원 | ⏳ |
-| A8 | Android 회귀 | Z Flip5: 권한 허용·거부, 필터 6종, 무한 스크롤, 전·후면 전환, 촬영·저장, 홈 복귀, 버튼 이미지, 한/EN 문구 | ⏳ |
-| A9 | Android 성능 | 필터별 FPS·프레임 시간(04와 같은 방식), 29.8~29.9fps 수준 유지 | ⏳ |
+| A1 | Android 빌드·테스트 | `./gradlew clean :app:assembleDebug` 와 전체 Android·JVM 테스트. 테스트 수가 지금(50개)보다 줄지 않음 | ✅ 2026-12-26 `clean` 뒤 `:app:assembleDebug`와 전체 테스트 성공. Android·JVM 테스트 52개(`:filter-core` 25, `:shared` 27) 통과, 전환 전 50개 |
+| A2 | iOS 쪽 테스트 | `:filter-core`·`:shared`의 `iosSimulatorArm64Test` 성공 | ✅ 2026-12-26 40개 통과 (`:filter-core` 25, `:shared` 15). 공통 테스트가 두 플랫폼에서 같이 돈다 |
+| A3 | 빌드 경고 | 새 경고 0건. 없앨 수 없는 의존성 경고는 원인과 함께 아래에 기록 | ✅ Kotlin·Gradle·AGP 경고 0건. iOS 테스트를 링크할 때만 Kotlin/Native 캐시 안내가 나온다. 아래 "빌드 경고" 참고 |
+| A4 | 공통 코드 경계 | `commonMain`에서 `android.`, `java.`, `javax.`, `platform.` import 검색 결과 없음 | ✅ `filter-core`·`shared`의 `commonMain` 모두 결과 없음 |
+| A5 | Hilt 제거 | `git grep -iE "hilt\|dagger\|ksp"` 결과가 docs와 변경 이력 설명뿐 | ✅ docs를 빼면 README 로드맵 0단계 설명 한 줄만 남음 |
+| A6 | 셰이더 불변 | 기존 `FiltersTest`의 GLSL 글자 단위 비교 통과 | ✅ JVM과 iOS 시뮬레이터 양쪽에서 통과 |
+| A7 | 설정 보존 | Z Flip5: 병합 전 빌드에서 포스터·전면 선택 → 새 빌드로 덮어 설치 → 그대로 복원 | ✅ 2026-12-26 Galaxy A32(Android 13)에서 전환 전 빌드로 포스터·전면 선택 → 덮어 설치 → 포스터·전면 카메라 복원. Z Flip5 대신 연결된 실기기로 확인. 에뮬레이터(API 34)도 같음 |
+| A8 | Android 회귀 | Z Flip5: 권한 허용·거부, 필터 6종, 무한 스크롤, 전·후면 전환, 촬영·저장, 홈 복귀, 버튼 이미지, 한/EN 문구 | ✅ 2026-12-26 Galaxy A32에서 필터 6종, 필터 줄 밀기, 전·후면 전환, 세피아 촬영·저장(1080×1440), 홈 복귀 3회, 권한 거부 → 설정 열기 → 허용 후 미리보기, 한국어 문구 정상. 크래시 0건. 영어 문구는 에뮬레이터에서 확인. Galaxy A8(Android 9)과 A34(Android 17)에서도 필터·전환·촬영·홈 복귀 정상, 크래시 0건. 권한 거부 흐름은 A8에서도 확인 |
+| A9 | Android 성능 | 필터별 FPS·프레임 시간(04와 같은 방식), 29.8~29.9fps 수준 유지 | ✅ 2026-12-26 Z Flip5 대신 다른 기기로 확인(skjo 결정). Galaxy A32와 A8에서 전환 전후 속도 차이 없음, A34는 대체로 29~30fps. 아래 표와 설명 참고. 29.8~29.9fps를 잰 Z Flip5로는 다시 재지 않음 |
+
+### 구현 요약
+- `:filter-core`는 KMP(jvm, iosArm64, iosSimulatorArm64). 소스는 폴더만 옮겼고 내용은 그대로다
+- `:shared`를 새로 만들어 화면·ViewModel·설정 저장을 `commonMain`으로, CameraX·OpenGL ES·MediaStore를 `androidMain`으로 옮겼다. `:app`에는 `Application`, `MainActivity`, 매니페스트, 아이콘만 남는다
+- 플랫폼 경계: `CameraPreviewSlot`(미리보기 화면), `PreviewCallbacks`(FPS·촬영 결과), `PreviewController`(셔터), `PhotoSaver`, `FilterThumbnailSource`, `DataStore`. 05-B에서 iOS는 이것들만 구현하면 된다
+- Hilt는 컴파일할 때 연결을 검사하지만 Koin은 실행할 때 찾으므로, 전체 연결을 만들어 보는 `KoinModulesTest`를 추가했다
+- 공통 코드에는 `String.format`이 없어 FPS 표시용 `oneDecimal`을 만들고 테스트했다. 모든 언어에서 소수점이 점(.)인 것은 전과 같다
+- 테스트 이름 두 개에서 쉼표를 뺐다(Kotlin/Native가 허용하지 않음). 검사 내용은 같다
+- Gradle 메모리를 2GB에서 6GB로 늘렸다(Kotlin/Native 링크)
+
+### 빌드 경고
+- iOS 테스트를 링크할 때 `warning: could not open '…/.konan/…-cache.a(….o)'`가 여러 줄 나온다. Kotlin/Native가 내려받은 표준 라이브러리 캐시의 디버그 정보를 찾지 못한다는 안내로, 우리 코드의 경고가 아니고 테스트 결과에도 영향이 없었다. Android 빌드에는 나오지 않는다
+- 사전 확인 때 나온 `KLIB loader … unique_name` 경고는 이 구성에서는 나오지 않았다
+
+### 에뮬레이터 확인 (2026-12-26, Pixel 3a API 34)
+- 필터 6종을 눌러 전환, 필터 줄 밀기 뒤 가운데 스냅, 버튼 사진 6종 표시
+- 전·후면 전환, 세피아로 촬영 → `Pictures/Tintly`에 1080×1440 JPEG, 색과 방향 정상
+- 홈 → 복귀 3회, 강제 종료 뒤 재실행 시 세피아 복원
+- 권한 거부 → 안내 화면 → 설정 열기 → 허용 후 복귀하면 미리보기
+- 앱 언어를 한국어로 바꾸면 "필터: Sepia", "사진 촬영", "카메라 전환"
+
+### 전환 전후 성능 (2026-12-26, Galaxy A32, 후면 카메라, 필터마다 5초 창 3개)
+| 필터 | 전환 전 FPS | 전환 후 FPS | 전환 전 렌더 CPU ms | 전환 후 렌더 CPU ms |
+| --- | --- | --- | --- | --- |
+| None | 23.95~23.97 | 23.94~23.96 | 2.17~2.70 | 2.74~2.78 |
+| Grayscale | 23.95~24.07 | 22.31~23.95 | 2.71~2.73 | 2.67~2.76 |
+| Sepia | 23.94~23.95 | 23.96~23.98 | 2.42~2.64 | 2.70~2.75 |
+| Invert | 23.94~23.98 | 23.95~24.01 | 2.58~2.75 | 2.70~2.73 |
+| Vignette | 23.95~23.97 | 23.94~23.97 | 2.70~2.73 | 2.71~2.74 |
+| Posterize | 23.94~23.96 | 23.94~24.02 | 2.72~2.77 | 2.62~2.73 |
+
+- 전환 후 흑백의 창 하나가 22.31fps였고(p95 68.5ms) 앞뒤 창은 23.9fps였다. 원인은 확인하지 않았다
+- 후면 카메라가 전환 전에도 24fps였다. 같은 때 전면은 29.5fps였으므로 어두운 장면의 노출 때문으로 보이지만 확인한 것은 아니다
+
+### 구형·신형 기기 (2026-12-26)
+- Galaxy A8(Android 9): 첫 측정에서 새 빌드만 가끔 20~22fps로 떨어져 두 빌드를 번갈아 다시 쟀다
+  - 앱을 새로 실행할 때마다 24fps 근처 또는 정확히 20.03fps(50ms) 중 하나로 나왔다. 20fps였던 실행은 전환 전 빌드 7번 중 4번, 새 빌드 6번 중 3번이라 전환 때문이 아니다 (USB 연결이 끊긴 3번은 제외)
+  - 필터를 그리는 시간은 두 빌드 모두 2.1~3.1ms로 같고 카메라 설정 코드도 그대로다. 카메라 자동 노출이 프레임 간격을 늘린 것으로 보이지만 노출값을 직접 확인하지는 않았다
+- Galaxy A34(Android 17): 간단한 호환성 확인만 했다. 대체로 29~30fps, 화면이 바뀐 직후 20fps대가 잠깐 나온다
 
 ## 05-B. iOS 미리보기와 Metal 필터
 | # | 확인 항목 | 방법 | 결과 |

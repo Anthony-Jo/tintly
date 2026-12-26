@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "Tintly"
 include(":app")
 include(":filter-core")
+include(":shared")
