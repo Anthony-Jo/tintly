@@ -40,6 +40,18 @@ final class FilterRendererTests: XCTestCase {
         }
     }
 
+    func testPhotoBytesAreFlippedAndSwizzled() {
+        // One column, two rows: BGRA top row (1, 2, 3), bottom row (4, 5, 6).
+        let bgra = Data([1, 2, 3, 255, 4, 5, 6, 255])
+        let rgba = FilterRenderer.rgbaBottomUp(fromBgraTopDown: bgra, width: 1, height: 2)
+        XCTAssertEqual([UInt8](rgba), [6, 5, 4, 255, 3, 2, 1, 255])
+    }
+
+    func testPhotoIsThreeByFour() {
+        XCTAssertTrue(CameraEngine.photoSize(sourceWidth: 1440, sourceHeight: 1920) == (1440, 1920))
+        XCTAssertTrue(CameraEngine.photoSize(sourceWidth: 256, sourceHeight: 256) == (192, 256))
+    }
+
     func testCentreCropKeepsProportions() throws {
         let renderer = try FilterRenderer()
         let wide = try XCTUnwrap(renderer.makeTexture(bgra: [UInt8](repeating: 0, count: 40 * 20 * 4), width: 40, height: 20))

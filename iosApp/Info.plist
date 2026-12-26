@@ -6,6 +6,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Tintly uses the camera to show the filtered preview.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tintly adds the photos you take to your library.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +59,7 @@ import io.github.anthonyjo.tintly.camera.PREVIEW_ASPECT_WIDTH
 import io.github.anthonyjo.tintly.filter.FilterSpec
 import io.github.anthonyjo.tintly.filter.Filters
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val STATUS_VISIBLE_MS = 2_000L
 
@@ -73,15 +76,18 @@ fun CameraScreen(
     onCaptureStatusShown: () -> Unit,
     modifier: Modifier = Modifier,
     filters: List<FilterSpec> = Filters.all,
+    savedMessage: StringResource = Res.string.capture_saved,
     preview: @Composable (Modifier) -> Unit,
 ) {
     val currentSpec = filters.firstOrNull { it.id == state.filterId } ?: filters.first()
     val statusShown by rememberUpdatedState(onCaptureStatusShown)
     val flash = remember { Animatable(0f) }
+    val flashScope = rememberCoroutineScope()
 
     LaunchedEffect(state.capture) {
         when (state.capture) {
-            CaptureStatus.Saving -> {
+            // In its own scope: a fast save changes the state, and would cancel a half-faded flash.
+            CaptureStatus.Saving -> flashScope.launch {
                 flash.snapTo(0.8f)
                 flash.animateTo(0f, tween(durationMillis = 250))
             }
@@ -111,12 +117,15 @@ fun CameraScreen(
                     .align(Alignment.TopCenter),
             ) {
                 preview(Modifier.matchParentSize())
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .alpha(flash.value)
-                        .background(Color.White),
-                )
+                if (flash.value > 0f) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .alpha(flash.value)
+                            .background(Color.White)
+                            .testTag("flash"),
+                    )
+                }
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -137,6 +146,7 @@ fun CameraScreen(
                 }
                 CaptureBanner(
                     status = state.capture,
+                    savedMessage = savedMessage,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 16.dp),
@@ -218,9 +228,9 @@ private fun ShutterButton(enabled: Boolean, onClick: () -> Unit, modifier: Modif
 }
 
 @Composable
-private fun CaptureBanner(status: CaptureStatus, modifier: Modifier = Modifier) {
+private fun CaptureBanner(status: CaptureStatus, savedMessage: StringResource, modifier: Modifier = Modifier) {
     val text = when (status) {
-        is CaptureStatus.Saved -> stringResource(Res.string.capture_saved)
+        is CaptureStatus.Saved -> stringResource(savedMessage)
         is CaptureStatus.Failed -> stringResource(Res.string.capture_failed)
         else -> null
     }

@@ -9,6 +9,9 @@ import io.github.anthonyjo.tintly.camera.PreviewCallbacks
 import io.github.anthonyjo.tintly.camera.PreviewController
 import io.github.anthonyjo.tintly.data.CapturedFrame
 import io.github.anthonyjo.tintly.filter.FrameStats
+import io.github.anthonyjo.tintly.resources.Res
+import io.github.anthonyjo.tintly.resources.capture_saved
+import org.jetbrains.compose.resources.StringResource
 
 /** Permission gate + camera screen wired to the ViewModel; the platform brings [permission] and [preview]. */
 @Composable
@@ -17,6 +20,7 @@ fun TintlyApp(
     permission: PermissionStatus,
     onOpenSettings: () -> Unit,
     onClose: (() -> Unit)?,
+    savedMessage: StringResource = Res.string.capture_saved,
     preview: CameraPreviewSlot,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -43,6 +47,7 @@ fun TintlyApp(
                 }
             },
             onCaptureStatusShown = viewModel::onCaptureStatusShown,
+            savedMessage = savedMessage,
         ) { modifier ->
             preview.Content(state.facing, state.filterId, controller, callbacks, modifier)
         }

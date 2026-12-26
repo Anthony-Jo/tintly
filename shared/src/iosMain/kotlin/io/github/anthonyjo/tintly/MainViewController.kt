@@ -13,6 +13,8 @@ import io.github.anthonyjo.tintly.camera.IosCameraPreview
 import io.github.anthonyjo.tintly.camera.IosGraphics
 import io.github.anthonyjo.tintly.di.iosModule
 import io.github.anthonyjo.tintly.di.sharedModule
+import io.github.anthonyjo.tintly.resources.Res
+import io.github.anthonyjo.tintly.resources.capture_saved_ios
 import io.github.anthonyjo.tintly.ui.PermissionStatus
 import io.github.anthonyjo.tintly.ui.TintlyApp
 import io.github.anthonyjo.tintly.ui.theme.TintlyTheme
@@ -68,10 +70,11 @@ private fun IosTintlyApp() {
                 UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any>(), completionHandler = null)
             }
         },
+        savedMessage = Res.string.capture_saved_ios,
         onClose = null, // iOS apps do not close themselves.
         preview = remember(graphics) {
-            CameraPreviewSlot { facing, filterId, _, callbacks, modifier ->
-                IosCameraPreview(graphics, facing, filterId, callbacks, modifier)
+            CameraPreviewSlot { facing, filterId, controller, callbacks, modifier ->
+                IosCameraPreview(graphics, facing, filterId, controller, callbacks, modifier)
             }
         },
     )

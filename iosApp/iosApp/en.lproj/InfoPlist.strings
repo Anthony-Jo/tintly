@@ -1,1 +1,2 @@
 "NSCameraUsageDescription" = "Tintly uses the camera to show the filtered preview.";
+"NSPhotoLibraryAddUsageDescription" = "Tintly adds the photos you take to your library.";
