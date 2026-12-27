@@ -58,6 +58,36 @@ final class FilterRenderer {
 
     /// Draws offscreen and waits; returns BGRA rows, top row first.
     func renderToBytes(_ source: MTLTexture, filterId: String, width: Int, height: Int) -> Data? {
+        guard let (commands, target) = encodeOffscreen(source, filterId: filterId, width: width, height: height) else { return nil }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return commands.status == .completed ? Self.bytes(of: target) : nil
+    }
+
+    /// The same without waiting: `completion` runs once, on a background queue. `keepAlive` holds
+    /// the source's memory until the GPU has read it.
+    func renderToBytes(
+        _ source: MTLTexture, filterId: String, width: Int, height: Int, keepAlive: AnyObject?,
+        completion: @escaping (Data?) -> Void
+    ) {
+        guard let (commands, target) = encodeOffscreen(source, filterId: filterId, width: width, height: height) else {
+            completion(nil)
+            return
+        }
+        commands.addCompletedHandler { commands in
+            withExtendedLifetime(keepAlive) {}
+            let succeeded = commands.status == .completed
+            // Copying takes a while; Metal's own callback thread should not be held up.
+            DispatchQueue.global(qos: .userInitiated).async {
+                completion(succeeded ? Self.bytes(of: target) : nil)
+            }
+        }
+        commands.commit()
+    }
+
+    private func encodeOffscreen(
+        _ source: MTLTexture, filterId: String, width: Int, height: Int
+    ) -> (MTLCommandBuffer, MTLTexture)? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
@@ -65,37 +95,18 @@ final class FilterRenderer {
         guard let target = device.makeTexture(descriptor: descriptor),
               let commands = queue.makeCommandBuffer() else { return nil }
         encode(source, filterId: filterId, to: target, in: commands)
-        commands.commit()
-        commands.waitUntilCompleted()
-        guard commands.status == .completed else { return nil }
-        var bytes = Data(count: width * height * 4)
-        bytes.withUnsafeMutableBytes { buffer in
-            target.getBytes(
-                buffer.baseAddress!, bytesPerRow: width * 4,
-                from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
-        }
-        return bytes
+        return (commands, target)
     }
 
-    /// The row and channel order the shared `CapturedFrame` uses.
-    static func rgbaBottomUp(fromBgraTopDown bgra: Data, width: Int, height: Int) -> Data {
-        let rowBytes = width * 4
-        var rgba = Data(count: bgra.count)
-        bgra.withUnsafeBytes { (source: UnsafeRawBufferPointer) in
-            rgba.withUnsafeMutableBytes { (target: UnsafeMutableRawBufferPointer) in
-                for row in 0..<height {
-                    let from = row * rowBytes
-                    let to = (height - 1 - row) * rowBytes
-                    for pixel in stride(from: 0, to: rowBytes, by: 4) {
-                        target[to + pixel] = source[from + pixel + 2]
-                        target[to + pixel + 1] = source[from + pixel + 1]
-                        target[to + pixel + 2] = source[from + pixel]
-                        target[to + pixel + 3] = 255
-                    }
-                }
-            }
+    private static func bytes(of texture: MTLTexture) -> Data {
+        let rowBytes = texture.width * 4
+        var bytes = Data(count: rowBytes * texture.height)
+        bytes.withUnsafeMutableBytes { buffer in
+            texture.getBytes(
+                buffer.baseAddress!, bytesPerRow: rowBytes,
+                from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
         }
-        return rgba
+        return bytes
     }
 
     func makeTexture(from image: CGImage) -> MTLTexture? {

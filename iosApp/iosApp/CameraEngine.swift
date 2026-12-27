@@ -173,22 +173,23 @@ final class CameraEngine: NSObject, IosCameraEngine {
             captureRequested = false
             captureStats.onCapture(frameNs: Int64(start * 1e9))
             let captureStart = CACurrentMediaTime()
-            takePhoto(source, renderer: renderer)
+            takePhoto(source, renderer: renderer, keepAlive: keepAlive)
             captureStats.addRenderThreadTime(durationNs: Int64((CACurrentMediaTime() - captureStart) * 1e9))
         }
     }
 
-    /// The same filter and framing as the preview, at the camera's own resolution.
-    private func takePhoto(_ source: MTLTexture, renderer: FilterRenderer) {
+    /// The same filter and framing as the preview, at the camera's own resolution. The preview
+    /// carries on while the GPU draws the photo.
+    private func takePhoto(_ source: MTLTexture, renderer: FilterRenderer, keepAlive: AnyObject?) {
         let (width, height) = Self.photoSize(sourceWidth: source.width, sourceHeight: source.height)
-        // Waits for the GPU, so the camera's buffer is free again when this returns.
-        guard let bgra = renderer.renderToBytes(source, filterId: filterId, width: width, height: height) else {
-            listener.onPhotoFailed(reason: "Rendering failed")
-            return
-        }
-        DispatchQueue.global(qos: .userInitiated).async { [listener] in
-            let rgba = FilterRenderer.rgbaBottomUp(fromBgraTopDown: bgra, width: width, height: height)
-            listener.onPhoto(rgbaBottomUp: rgba, width: Int32(width), height: Int32(height))
+        renderer.renderToBytes(
+            source, filterId: filterId, width: width, height: height, keepAlive: keepAlive
+        ) { [listener] bgra in
+            if let bgra {
+                listener.onPhoto(bgraTopDown: bgra, width: Int32(width), height: Int32(height))
+            } else {
+                listener.onPhotoFailed(reason: "Rendering failed")
+            }
         }
     }
 

@@ -62,7 +62,7 @@ class CameraViewModelTest {
         }
     }
 
-    private val frame = CapturedFrame(1, 1, ByteArray(4))
+    private val frame = CapturedFrame(1, 1, ByteArray(4), CapturedFrame.PixelOrder.RGBA)
 
     private fun viewModel(
         settings: SettingsRepository = FakeSettings(),
