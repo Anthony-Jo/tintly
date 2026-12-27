@@ -223,6 +223,7 @@ class FilterRenderer(
             view.queueEvent(::finishCapture)
             if (captureOpen.compareAndSet(true, false)) callbacks.onFrameCaptured(frame)
         } catch (error: Exception) {
+            view.queueEvent(::finishCapture)
             failCapture(error)
         }
     }
