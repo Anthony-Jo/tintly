@@ -68,7 +68,10 @@ CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리
 iosApp (Xcode, Swift)
   AVCaptureSession ─▶ CVMetalTextureCache ─▶ FilterRenderer (Metal) ─▶ 화면 · 사진 앱
 ```
-기술 선택 이유(CameraX vs Camera2, GPU 셰이더 vs CPU 버퍼)와 성능 최적화 내용은 [출발점 문서](docs/origin/assignment-writeup.md)에 있습니다.
+MVVM + 단방향 데이터 흐름(UDF) 구조입니다. 화면·ViewModel·설정 저장(Repository)은 두 앱이 함께 쓰고, 카메라·GPU·사진 저장은 인터페이스 뒤에서 플랫폼별로 구현해 Koin으로 연결합니다(Ports & Adapters). 필터는 `FilterSpec` 하나에서 GLSL과 Metal 셰이더를 만듭니다.
+**자세한 내용: [아키텍처 문서](docs/architecture.md)** (패턴을 고른 이유, 동작 흐름, 스레드, 한계와 개선 계획)
+
+과제 당시의 기술 선택 이유(CameraX vs Camera2, GPU 셰이더 vs CPU 버퍼)와 성능 최적화 내용은 [출발점 문서](docs/origin/assignment-writeup.md)에 있습니다.
 
 ### 개발 방식: 작업지시서 → 검증 → 구현
 AI 코딩 에이전트와 함께 개발합니다. 단계마다 먼저 **작업지시서**(목적, 할 일, 하지 않을 것, 완료 조건)와 **검증문서**(무엇을 어떻게 확인할지)를 쓰고, 구현 후 검증문서를 채웁니다. 판단과 검증은 직접 합니다.
@@ -95,6 +98,20 @@ Started as a 3-day hiring assignment in February 2026. The original state is pre
 2. Jetpack Compose UI, filter engine as a module, photo capture, tests and frame-time benchmarks ✅ ([verification](docs/verification/02-compose-engine.md): 29.8–29.9 fps for every filter on a Galaxy Z Flip5)
 3. Kotlin Multiplatform shared module + Compose Multiplatform iOS app (AVFoundation + Metal filters) ✅ ([verification](docs/verification/05-kmp-ios.md): 30 fps for every filter on an iPhone 14 Pro)
 4. (Optional) Ktor server for sharing filter presets
+
+### Architecture
+MVVM with unidirectional data flow, on Kotlin Multiplatform.
+
+| Module | Contents |
+| --- | --- |
+| `:filter-core` | Pure Kotlin: filter definitions, GLSL and Metal shader generation, frame statistics |
+| `:shared` | Compose Multiplatform screens, `CameraViewModel` (one `StateFlow<CameraUiState>`), settings repository (DataStore), Koin modules; Android's CameraX + OpenGL ES renderer and each platform's photo saving |
+| `:app` | Android entry point |
+| `iosApp` | iOS entry point, plus the AVFoundation camera and Metal renderer in Swift |
+
+Camera, GPU and photo-library code sits behind small interfaces that each platform implements (ports and adapters), so the screen and the ViewModel are tested without a camera. Each filter is defined once as a `FilterSpec`, and both the GLSL and the Metal shader are generated from it.
+
+More detail: [docs/architecture.md](docs/architecture.md) (Korean, with diagrams).
 
 ### How it is built
 Developed with AI coding agents under a *work order → verification* loop: every stage starts with a written work order and a verification checklist in [docs/](docs), and ends with the checklist filled in.
