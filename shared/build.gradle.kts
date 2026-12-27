@@ -23,6 +23,9 @@ kotlin {
         // Compares the OpenGL ES filters with the shared reference on a real GPU.
         withDeviceTest { instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     }
+    // iosArm64는 실제 iPhone, iosSimulatorArm64는 Apple Silicon Mac의 시뮬레이터용이다.
+    // 결과물은 iOS 라이브러리 형식인 프레임워크로, Android의 AAR과 비슷하다. baseName이 Swift의 import Shared가 된다.
+    // isStatic = true면 별도 파일로 남지 않고 앱 실행 파일 안에 합쳐진다.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"

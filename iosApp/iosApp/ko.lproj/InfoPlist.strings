@@ -1,2 +1,3 @@
+/* Info.plist 문구의 한국어 번역. ko.lproj 폴더는 Android의 values-ko에 해당한다. */
 "NSCameraUsageDescription" = "필터를 적용한 미리보기를 보여 주기 위해 카메라를 사용합니다.";
 "NSPhotoLibraryAddUsageDescription" = "촬영한 사진을 사진 앱에 추가합니다.";
