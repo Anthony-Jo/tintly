@@ -29,9 +29,8 @@ import io.github.anthonyjo.tintly.filter.CameraFacing
 
 /**
  * CameraX preview drawn through [FilterRenderer] in a [GLSurfaceView], hosted in Compose.
- * The GL context is kept across a pause where the device allows it; CameraX then reopens the camera
- * on the same surface by itself. The camera is bound again when [facing] changes, or when the
- * context was lost after all and the old surface with it.
+ * Rebinds the camera when [facing] changes and on every resume (the GL context is recreated
+ * after a pause, so the camera needs a fresh surface).
  */
 @Composable
 fun CameraPreview(
@@ -44,15 +43,14 @@ fun CameraPreview(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val glView = remember { GLSurfaceView(context) }
-    var contextLosses by remember { mutableIntStateOf(0) }
     val renderer = remember {
-        FilterRenderer(glView, callbacks, onSurfaceLost = { glView.post { contextLosses++ } }).also {
-            glView.preserveEGLContextOnPause = true
+        FilterRenderer(glView, callbacks).also {
             glView.setEGLContextClientVersion(3)
             glView.setRenderer(it)
             glView.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         }
     }
+    var resumeCount by remember { mutableIntStateOf(0) }
 
     DisposableEffect(controller, renderer) {
         controller.attach(renderer::requestCapture)
@@ -67,11 +65,12 @@ fun CameraPreview(
                 Lifecycle.Event.ON_RESUME -> {
                     renderer.onResumed()
                     glView.onResume()
+                    resumeCount++
                 }
                 Lifecycle.Event.ON_PAUSE -> {
-                    renderer.onPausing()
+                    renderer.onContextLosing()
                     glView.onPause()
-                    renderer.onPaused()
+                    renderer.onContextLost()
                 }
                 else -> Unit
             }
@@ -83,7 +82,8 @@ fun CameraPreview(
         }
     }
 
-    LaunchedEffect(facing, contextLosses) {
+    LaunchedEffect(facing, resumeCount) {
+        if (resumeCount == 0) return@LaunchedEffect
         val provider = ProcessCameraProvider.awaitInstance(context)
         bindPreview(context, provider, lifecycleOwner, facing, renderer, glView)
     }

@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
  *    on a Galaxy A34 this step made the GL thread lose more time than a plain glReadPixels,
  * 4. [finish] frees the buffer.
  *
- * One read at a time. GL thread only, except [copy] and [stopCopying].
+ * One read at a time. GL thread only, except [copy], [stopCopying] and [forget].
  */
 internal class FrameReadback {
     private var buffer = 0
@@ -20,9 +20,10 @@ internal class FrameReadback {
     private var width = 0
     private var height = 0
 
-    /** Guards [mapped]: the mapped memory must not go away during a [copy]. */
+    /** Guards [mapped] and [stopped]: the mapped memory must not go away during a [copy]. */
     private val lock = Any()
     private var mapped: ByteBuffer? = null
+    private var stopped = false
 
     val isPending: Boolean get() = buffer != 0
 
@@ -68,7 +69,7 @@ internal class FrameReadback {
             deleteBuffer()
             error("The frame could not be read")
         }
-        synchronized(lock) { if (!isStopped) mapped = pixels }
+        synchronized(lock) { if (!stopped) mapped = pixels }
         return true
     }
 
@@ -99,28 +100,16 @@ internal class FrameReadback {
 
     /** Call before the GL context goes away: waits for a [copy] in progress and allows no other. */
     fun stopCopying() = synchronized(lock) {
-        isStopped = true
+        stopped = true
         mapped = null
     }
 
-    /** True between [stopCopying] and [discard] or [forget]. */
-    @Volatile
-    var isStopped = false
-        private set
-
-    /** Frees whatever a stopped read left behind and allows new reads. */
-    fun discard() {
-        if (fence != 0L) GLES30.glDeleteSync(fence)
-        if (buffer != 0) deleteBuffer() // also unmaps
-        forget()
-    }
-
-    /** Drops everything from a lost GL context and allows new reads. */
+    /** Drops everything from a lost GL context and allows new reads. The GL thread must not be running. */
     fun forget() {
         fence = 0L
         buffer = 0
         synchronized(lock) {
-            isStopped = false
+            stopped = false
             mapped = null
         }
     }
