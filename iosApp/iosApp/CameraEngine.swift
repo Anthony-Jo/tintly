@@ -27,6 +27,8 @@ final class CameraEngine: NSObject, IosCameraEngine {
     private let captureStats = CaptureStats(windowNs: 1_000_000_000)
     private var lastDisplayReport = 0.0
     private var lastPerfReport = 0.0
+    /// When the preview last came to the front; nil once its first frame is drawn.
+    private var startedAt: Double?
     private var stillTimer: DispatchSourceTimer?
 
     init(renderer: FilterRenderer?, listener: IosCameraListener) {
@@ -45,8 +47,10 @@ final class CameraEngine: NSObject, IosCameraEngine {
     }
 
     func start(front: Bool) {
+        let now = CACurrentMediaTime()
         queue.async { [self] in
             isRunning = true
+            startedAt = now
             resetStats()
             guard let camera = Self.camera(front: front) else {
                 startStillPicture()
@@ -168,6 +172,7 @@ final class CameraEngine: NSObject, IosCameraEngine {
         commands.addCompletedHandler { _ in withExtendedLifetime(keepAlive) {} }
         commands.present(drawable)
         commands.commit()
+        logFirstFrame()
         recordStats(start: start, end: CACurrentMediaTime())
         if captureRequested {
             captureRequested = false
@@ -197,6 +202,22 @@ final class CameraEngine: NSObject, IosCameraEngine {
     static func photoSize(sourceWidth: Int, sourceHeight: Int) -> (width: Int, height: Int) {
         let unit = min(sourceWidth / 3, sourceHeight / 4)
         return (unit * 3, unit * 4)
+    }
+
+    private func logFirstFrame() {
+        guard let startedAt else { return }
+        self.startedAt = nil
+        NSLog("TintlyPerf firstFrame sinceResumeMs=%.0f sinceProcessStartMs=%.0f",
+              (CACurrentMediaTime() - startedAt) * 1000, Self.msSinceProcessStart())
+    }
+
+    private static func msSinceProcessStart() -> Double {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&query, UInt32(query.count), &info, &size, nil, 0) == 0 else { return -1 }
+        let started = info.kp_proc.p_un.__p_starttime
+        return (Date().timeIntervalSince1970 - Double(started.tv_sec)) * 1000 - Double(started.tv_usec) / 1000
     }
 
     private func resetStats() {

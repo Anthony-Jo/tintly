@@ -27,9 +27,10 @@ internal class MetalThumbnailSource(private val graphics: IosGraphics) : FilterT
         val photo = Res.readBytes(SAMPLE_PHOTO_PATH).toNSData()
         val size = ThumbnailAtlas.DEFAULT_SIZE_PX
         val info = ImageInfo(size, size, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-        Filters.all.associate { spec ->
-            val pixels = checkNotNull(graphics.renderSquare(photo, spec.id, size)) { "Metal is unavailable" }
-            spec.id to Image.makeRaster(info, pixels.toByteArray(), size * ThumbnailAtlas.BYTES_PER_PIXEL).toComposeImageBitmap()
+        val ids = Filters.all.map { it.id }
+        val squares = checkNotNull(graphics.renderSquares(photo, ids, size)) { "Metal is unavailable" }
+        ids.zip(squares).associate { (id, pixels) ->
+            id to Image.makeRaster(info, pixels.toByteArray(), size * ThumbnailAtlas.BYTES_PER_PIXEL).toComposeImageBitmap()
         }
     }
 }

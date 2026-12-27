@@ -19,11 +19,15 @@ final class AppGraphics: IosGraphics {
         CameraEngine(renderer: sharedRenderer(), listener: listener)
     }
 
-    func renderSquare(photo: Data, filterId: String, sizePx: Int32) -> Data? {
+    /// Decodes the photo once and draws every filter from the same texture.
+    func renderSquares(photo: Data, filterIds: [String], sizePx: Int32) -> [Data]? {
         guard let renderer = sharedRenderer(),
               let image = UIImage(data: photo)?.cgImage,
               let source = renderer.makeTexture(from: image) else { return nil }
-        return renderer.renderToBytes(source, filterId: filterId, width: Int(sizePx), height: Int(sizePx))
+        let squares = filterIds.compactMap {
+            renderer.renderToBytes(source, filterId: $0, width: Int(sizePx), height: Int(sizePx))
+        }
+        return squares.count == filterIds.count ? squares : nil
     }
 
     /// The buttons ask from a background thread while the preview is being created on the main one.

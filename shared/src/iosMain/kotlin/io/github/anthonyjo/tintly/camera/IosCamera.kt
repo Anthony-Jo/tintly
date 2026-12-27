@@ -35,8 +35,8 @@ interface IosGraphics {
     fun createCamera(listener: IosCameraListener): IosCameraEngine
 
     /**
-     * Draws the encoded [photo] through [filterId] into a [sizePx] square; returns BGRA rows, top
-     * row first, or null when Metal is unavailable.
+     * Draws the encoded [photo] through each of [filterIds] into a [sizePx] square; returns one
+     * picture per filter as BGRA rows, top row first, or null when Metal is unavailable.
      */
-    fun renderSquare(photo: NSData, filterId: String, sizePx: Int): NSData?
+    fun renderSquares(photo: NSData, filterIds: List<String>, sizePx: Int): List<NSData>?
 }

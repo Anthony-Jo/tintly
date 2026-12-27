@@ -63,6 +63,7 @@ fun CameraPreview(
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
+                    renderer.onResumed()
                     glView.onResume()
                     resumeCount++
                 }
