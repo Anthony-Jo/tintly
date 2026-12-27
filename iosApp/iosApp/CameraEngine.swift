@@ -24,6 +24,7 @@ final class CameraEngine: NSObject, IosCameraEngine {
     private var filterId = Filters.shared.default_.id
     private let displayStats = FrameStats(capacity: 30)
     private let perfStats = FrameStats(capacity: 600)
+    private let captureStats = CaptureStats(windowNs: 1_000_000_000)
     private var lastDisplayReport = 0.0
     private var lastPerfReport = 0.0
     private var stillTimer: DispatchSourceTimer?
@@ -160,6 +161,9 @@ final class CameraEngine: NSObject, IosCameraEngine {
               layer.drawableSize.width > 0,
               let drawable = layer.nextDrawable(),
               let commands = renderer.queue.makeCommandBuffer() else { return }
+        if let s = captureStats.onFrame(frameNs: Int64(start * 1e9)) {
+            NSLog("TintlyPerf capture renderThreadMs=%.2f longestFrameMs=%.2f", s.renderThreadMs, s.longestFrameMs)
+        }
         renderer.encode(source, filterId: filterId, to: drawable.texture, in: commands)
         commands.addCompletedHandler { _ in withExtendedLifetime(keepAlive) {} }
         commands.present(drawable)
@@ -167,7 +171,10 @@ final class CameraEngine: NSObject, IosCameraEngine {
         recordStats(start: start, end: CACurrentMediaTime())
         if captureRequested {
             captureRequested = false
+            captureStats.onCapture(frameNs: Int64(start * 1e9))
+            let captureStart = CACurrentMediaTime()
             takePhoto(source, renderer: renderer)
+            captureStats.addRenderThreadTime(durationNs: Int64((CACurrentMediaTime() - captureStart) * 1e9))
         }
     }
 
@@ -209,16 +216,17 @@ final class CameraEngine: NSObject, IosCameraEngine {
         if start - lastPerfReport >= 5 {
             lastPerfReport = start
             if let s = perfStats.summary() {
-                NSLog("TintlyPerf filter=%@ frames=%d fps=%.2f avgFrameMs=%.2f p95FrameMs=%.2f avgDrawMs=%.3f size=%.0fx%.0f memMb=%.1f",
+                let memory = Self.memoryMb()
+                NSLog("TintlyPerf filter=%@ frames=%d fps=%.2f avgFrameMs=%.2f p95FrameMs=%.2f avgDrawMs=%.3f size=%.0fx%.0f memMb=%.1f peakMb=%.1f",
                       filterId, s.frames, s.fps, s.avgFrameMs, s.p95FrameMs, s.avgDrawMs,
-                      layer.drawableSize.width, layer.drawableSize.height, Self.memoryMb())
+                      layer.drawableSize.width, layer.drawableSize.height, memory.now, memory.peak)
             }
             perfStats.reset()
         }
     }
 
-    /// The figure Xcode's memory gauge shows (physical footprint).
-    private static func memoryMb() -> Double {
+    /// The figure Xcode's memory gauge shows (physical footprint), and its highest value since launch.
+    private static func memoryMb() -> (now: Double, peak: Double) {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in
@@ -226,7 +234,8 @@ final class CameraEngine: NSObject, IosCameraEngine {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
             }
         }
-        return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
+        guard result == KERN_SUCCESS else { return (-1, -1) }
+        return (Double(info.phys_footprint) / 1_048_576, Double(info.ledger_phys_footprint_peak) / 1_048_576)
     }
 
     // MARK: - Simulator

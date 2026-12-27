@@ -10,6 +10,7 @@ import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.core.content.ContextCompat
 import io.github.anthonyjo.tintly.data.CapturedFrame
+import io.github.anthonyjo.tintly.filter.CaptureStats
 import io.github.anthonyjo.tintly.filter.FilterSpec
 import io.github.anthonyjo.tintly.filter.Filters
 import io.github.anthonyjo.tintly.filter.FrameStats
@@ -62,6 +63,7 @@ class FilterRenderer(
 
     private val displayStats = FrameStats(capacity = 30)
     private val perfStats = FrameStats(capacity = 600)
+    private val captureStats = CaptureStats()
     private var perfFilterId = filterId
     private var lastDisplayReportNs = 0L
     private var lastPerfReportNs = 0L
@@ -133,6 +135,7 @@ class FilterRenderer(
     override fun onDrawFrame(gl: GL10?) {
         val texture = surfaceTexture ?: return
         val startNs = System.nanoTime()
+        captureStats.onFrame(startNs)?.let(::logCapture)
 
         texture.updateTexImage()
         texture.getTransformMatrix(transformMatrix)
@@ -156,7 +159,12 @@ class FilterRenderer(
         GLES20.glDisableVertexAttribArray(program.texCoord)
 
         val drawNs = System.nanoTime() - startNs
-        if (captureRequested.getAndSet(false)) capture()
+        if (captureRequested.getAndSet(false)) {
+            captureStats.onCapture(startNs)
+            val captureNs = System.nanoTime()
+            capture()
+            captureStats.addRenderThreadTime(System.nanoTime() - captureNs)
+        }
         recordStats(currentFilter, startNs, drawNs)
     }
 
@@ -176,6 +184,16 @@ class FilterRenderer(
         } catch (error: Exception) {
             callbacks.onCaptureFailed(error)
         }
+    }
+
+    private fun logCapture(s: CaptureStats.Summary) {
+        Log.i(
+            PERF_TAG,
+            String.format(
+                Locale.US, "capture renderThreadMs=%.2f longestFrameMs=%.2f size=%dx%d",
+                s.renderThreadMs, s.longestFrameMs, width, height,
+            ),
+        )
     }
 
     private fun recordStats(currentFilter: String, startNs: Long, drawNs: Long) {
