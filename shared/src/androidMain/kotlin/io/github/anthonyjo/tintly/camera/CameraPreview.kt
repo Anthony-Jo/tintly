@@ -67,6 +67,7 @@ fun CameraPreview(
                     resumeCount++
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    renderer.onContextLosing()
                     glView.onPause()
                     renderer.onContextLost()
                 }

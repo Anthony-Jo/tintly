@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
@@ -67,6 +68,9 @@ class FilterRenderer(
     private val perfStats = FrameStats(capacity = 600)
     private val captureStats = CaptureStats()
     private val readback = FrameReadback()
+    private val copyExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "TintlyCapture").apply { isDaemon = true }
+    }
     private var perfFilterId = filterId
     private var lastDisplayReportNs = 0L
     private var lastPerfReportNs = 0L
@@ -89,6 +93,9 @@ class FilterRenderer(
         view.requestRender()
     }
 
+    /** Call right before [GLSurfaceView.onPause]. May wait a moment for a photo being copied. */
+    fun onContextLosing() = readback.stopCopying()
+
     /** Call right after [GLSurfaceView.onPause]: the EGL context and its textures are gone. */
     fun onContextLost() {
         glReady = false
@@ -99,6 +106,8 @@ class FilterRenderer(
 
     fun release() {
         glReady = false
+        readback.stopCopying()
+        copyExecutor.shutdown()
         captureRequested.set(false)
         failCapture(IllegalStateException("Preview closed"))
         pendingRequest.getAndSet(null)?.willNotProvideSurface()
@@ -179,7 +188,7 @@ class FilterRenderer(
 
     /**
      * Starts reading back exactly what was just drawn. [collectCapture] delivers it a few
-     * milliseconds later, so the preview does not wait for the GPU.
+     * milliseconds later, so the preview waits neither for the GPU nor for the copying.
      */
     private fun startCapture() {
         try {
@@ -199,16 +208,29 @@ class FilterRenderer(
         if (!readback.isPending) return
         val startNs = System.nanoTime()
         try {
-            val frame = readback.poll()
+            val ready = readback.poll()
             captureStats.addRenderThreadTime(System.nanoTime() - startNs)
-            if (frame == null) {
-                pollCaptureLater()
-            } else if (captureOpen.compareAndSet(true, false)) {
-                callbacks.onFrameCaptured(frame)
-            }
+            if (ready) copyExecutor.execute(::deliverCapture) else pollCaptureLater()
         } catch (error: Exception) {
             failCapture(error)
         }
+    }
+
+    /** Capture thread. */
+    private fun deliverCapture() {
+        try {
+            val frame = readback.copy() ?: return // the preview stopped, which has been reported
+            view.queueEvent(::finishCapture)
+            if (captureOpen.compareAndSet(true, false)) callbacks.onFrameCaptured(frame)
+        } catch (error: Exception) {
+            failCapture(error)
+        }
+    }
+
+    private fun finishCapture() {
+        val startNs = System.nanoTime()
+        readback.finish()
+        captureStats.addRenderThreadTime(System.nanoTime() - startNs)
     }
 
     private fun failCapture(error: Exception) {

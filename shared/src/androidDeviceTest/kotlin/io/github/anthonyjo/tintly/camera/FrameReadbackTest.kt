@@ -26,11 +26,13 @@ class FrameReadbackTest {
         fillQuarter(left = false, top = false, 1f, 1f, 1f)
 
         val readback = FrameReadback()
-        assertNull(readback.poll())
+        assertFalse(readback.poll())
         readback.start(width, height)
         assertTrue(readback.isPending)
         GLES30.glFinish()
-        val frame = checkNotNull(readback.poll())
+        assertTrue(readback.poll())
+        val frame = checkNotNull(readback.copy())
+        readback.finish()
 
         assertFalse(readback.isPending)
         assertEquals(CapturedFrame.PixelOrder.RGBA, frame.order)
@@ -41,7 +43,17 @@ class FrameReadbackTest {
 
         readback.start(width, height) // ready for the next photo
         GLES30.glFinish()
-        assertTrue(readback.poll() != null)
+        assertTrue(readback.poll())
+        readback.stopCopying() // the preview is going away
+        assertNull(readback.copy())
+        readback.finish()
+        readback.forget()
+
+        readback.start(width, height) // and comes back
+        GLES30.glFinish()
+        assertTrue(readback.poll())
+        assertEquals(listOf(255, 0, 0, 255), readback.copy()?.pixel(0, 0))
+        readback.finish()
     }
 
     private fun CapturedFrame.pixel(x: Int, y: Int) =
