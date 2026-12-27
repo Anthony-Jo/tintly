@@ -20,10 +20,9 @@ internal class FrameReadback {
     private var width = 0
     private var height = 0
 
-    /** Guards [mapped] and [stopped]: the mapped memory must not go away during a [copy]. */
+    /** Guards [mapped]: the mapped memory must not go away during a [copy]. */
     private val lock = Any()
     private var mapped: ByteBuffer? = null
-    private var stopped = false
 
     val isPending: Boolean get() = buffer != 0
 
@@ -69,7 +68,7 @@ internal class FrameReadback {
             deleteBuffer()
             error("The frame could not be read")
         }
-        synchronized(lock) { if (!stopped) mapped = pixels }
+        synchronized(lock) { if (!isStopped) mapped = pixels }
         return true
     }
 
@@ -100,12 +99,14 @@ internal class FrameReadback {
 
     /** Call before the GL context goes away: waits for a [copy] in progress and allows no other. */
     fun stopCopying() = synchronized(lock) {
-        stopped = true
+        isStopped = true
         mapped = null
     }
 
     /** True between [stopCopying] and [discard] or [forget]. */
-    val isStopped: Boolean get() = synchronized(lock) { stopped }
+    @Volatile
+    var isStopped = false
+        private set
 
     /** Frees whatever a stopped read left behind and allows new reads. */
     fun discard() {
@@ -119,7 +120,7 @@ internal class FrameReadback {
         fence = 0L
         buffer = 0
         synchronized(lock) {
-            stopped = false
+            isStopped = false
             mapped = null
         }
     }
