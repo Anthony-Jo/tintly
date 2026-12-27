@@ -9,7 +9,7 @@ import android.view.Surface
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.core.content.ContextCompat
-import io.github.anthonyjo.tintly.data.CapturedFrame
+import io.github.anthonyjo.tintly.filter.CaptureStats
 import io.github.anthonyjo.tintly.filter.FilterSpec
 import io.github.anthonyjo.tintly.filter.Filters
 import io.github.anthonyjo.tintly.filter.FrameStats
@@ -18,6 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
@@ -50,6 +51,9 @@ class FilterRenderer(
     private val pendingRequest = AtomicReference<SurfaceRequest?>(null)
     private val captureRequested = AtomicBoolean(false)
 
+    /** A photo was asked for and not answered yet; whoever clears it answers, so exactly once. */
+    private val captureOpen = AtomicBoolean(false)
+
     // GL thread state
     private val programs = HashMap<String, Program>()
     private var textureId = 0
@@ -62,6 +66,11 @@ class FilterRenderer(
 
     private val displayStats = FrameStats(capacity = 30)
     private val perfStats = FrameStats(capacity = 600)
+    private val captureStats = CaptureStats()
+    private val readback = FrameReadback()
+    private val copyExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "TintlyCapture").apply { isDaemon = true }
+    }
     private var perfFilterId = filterId
     private var lastDisplayReportNs = 0L
     private var lastPerfReportNs = 0L
@@ -77,19 +86,30 @@ class FilterRenderer(
         view.requestRender()
     }
 
-    /** Saves the next drawn frame. */
+    /** Reads the next drawn frame; answers with exactly one captured or failed callback. */
     fun requestCapture() {
+        captureOpen.set(true)
         captureRequested.set(true)
         view.requestRender()
     }
 
+    /** Call right before [GLSurfaceView.onPause]. May wait a moment for a photo being copied. */
+    fun onContextLosing() = readback.stopCopying()
+
     /** Call right after [GLSurfaceView.onPause]: the EGL context and its textures are gone. */
     fun onContextLost() {
         glReady = false
+        readback.forget()
+        captureRequested.set(false)
+        failCapture(IllegalStateException("Preview stopped"))
     }
 
     fun release() {
         glReady = false
+        readback.stopCopying()
+        copyExecutor.shutdown()
+        captureRequested.set(false)
+        failCapture(IllegalStateException("Preview closed"))
         pendingRequest.getAndSet(null)?.willNotProvideSurface()
         view.queueEvent {
             programs.values.forEach { GLES20.glDeleteProgram(it.id) }
@@ -133,6 +153,7 @@ class FilterRenderer(
     override fun onDrawFrame(gl: GL10?) {
         val texture = surfaceTexture ?: return
         val startNs = System.nanoTime()
+        captureStats.onFrame(startNs)?.let(::logCapture)
 
         texture.updateTexImage()
         texture.getTransformMatrix(transformMatrix)
@@ -156,26 +177,75 @@ class FilterRenderer(
         GLES20.glDisableVertexAttribArray(program.texCoord)
 
         val drawNs = System.nanoTime() - startNs
-        if (captureRequested.getAndSet(false)) capture()
+        if (!readback.isPending && captureRequested.getAndSet(false)) {
+            captureStats.onCapture(startNs)
+            val captureNs = System.nanoTime()
+            startCapture()
+            captureStats.addRenderThreadTime(System.nanoTime() - captureNs)
+        }
         recordStats(currentFilter, startNs, drawNs)
     }
 
-    /** Option (a) from the stage 2 comparison: read back exactly what was just drawn. */
-    private fun capture() {
+    /**
+     * Starts reading back exactly what was just drawn. [collectCapture] delivers it a few
+     * milliseconds later, so the preview waits neither for the GPU nor for the copying.
+     */
+    private fun startCapture() {
         try {
-            check(width > 0 && height > 0) { "Surface has no size yet" }
-            val buffer = ByteBuffer.allocateDirect(width * height * CapturedFrame.BYTES_PER_PIXEL)
-                .order(ByteOrder.nativeOrder())
-            GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
-            val error = GLES20.glGetError()
-            check(error == GLES20.GL_NO_ERROR) { "glReadPixels failed: 0x${Integer.toHexString(error)}" }
-            val bytes = ByteArray(buffer.capacity())
-            buffer.rewind()
-            buffer.get(bytes)
-            callbacks.onFrameCaptured(CapturedFrame(width, height, bytes))
+            readback.start(width, height)
+            pollCaptureLater()
         } catch (error: Exception) {
-            callbacks.onCaptureFailed(error)
+            failCapture(error)
         }
+    }
+
+    /** Does not depend on the next camera frame, which may be late or never come. */
+    private fun pollCaptureLater() {
+        view.postDelayed({ view.queueEvent(::collectCapture) }, CAPTURE_POLL_MS)
+    }
+
+    private fun collectCapture() {
+        if (!readback.isPending) return
+        val startNs = System.nanoTime()
+        try {
+            val ready = readback.poll()
+            captureStats.addRenderThreadTime(System.nanoTime() - startNs)
+            if (ready) copyExecutor.execute(::deliverCapture) else pollCaptureLater()
+        } catch (error: Exception) {
+            failCapture(error)
+        }
+    }
+
+    /** Capture thread. */
+    private fun deliverCapture() {
+        try {
+            val frame = readback.copy() ?: return // the preview stopped, which has been reported
+            view.queueEvent(::finishCapture)
+            if (captureOpen.compareAndSet(true, false)) callbacks.onFrameCaptured(frame)
+        } catch (error: Exception) {
+            view.queueEvent(::finishCapture)
+            failCapture(error)
+        }
+    }
+
+    private fun finishCapture() {
+        val startNs = System.nanoTime()
+        readback.finish()
+        captureStats.addRenderThreadTime(System.nanoTime() - startNs)
+    }
+
+    private fun failCapture(error: Exception) {
+        if (captureOpen.compareAndSet(true, false)) callbacks.onCaptureFailed(error)
+    }
+
+    private fun logCapture(s: CaptureStats.Summary) {
+        Log.i(
+            PERF_TAG,
+            String.format(
+                Locale.US, "capture renderThreadMs=%.2f longestFrameMs=%.2f size=%dx%d",
+                s.renderThreadMs, s.longestFrameMs, width, height,
+            ),
+        )
     }
 
     private fun recordStats(currentFilter: String, startNs: Long, drawNs: Long) {
@@ -229,6 +299,7 @@ class FilterRenderer(
 
     private companion object {
         const val PERF_TAG = "TintlyPerf"
+        const val CAPTURE_POLL_MS = 4L
         const val DISPLAY_INTERVAL_NS = 500_000_000L
         const val PERF_INTERVAL_NS = 5_000_000_000L
 

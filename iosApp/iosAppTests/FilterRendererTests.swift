@@ -40,11 +40,20 @@ final class FilterRendererTests: XCTestCase {
         }
     }
 
-    func testPhotoBytesAreFlippedAndSwizzled() {
-        // One column, two rows: BGRA top row (1, 2, 3), bottom row (4, 5, 6).
-        let bgra = Data([1, 2, 3, 255, 4, 5, 6, 255])
-        let rgba = FilterRenderer.rgbaBottomUp(fromBgraTopDown: bgra, width: 1, height: 2)
-        XCTAssertEqual([UInt8](rgba), [6, 5, 4, 255, 3, 2, 1, 255])
+    /// Four different pixels, so a flip, a mirror or swapped colours all show.
+    func testPhotoKeepsRowAndColourOrderWithoutWaiting() throws {
+        let renderer = try FilterRenderer()
+        let bgra: [UInt8] = [
+            0, 0, 255, 255, 0, 255, 0, 255, // red, green
+            255, 0, 0, 255, 255, 255, 255, 255, // blue, white
+        ]
+        let source = try XCTUnwrap(renderer.makeTexture(bgra: bgra, width: 2, height: 2))
+        let done = expectation(description: "photo")
+        renderer.renderToBytes(source, filterId: "none", width: 2, height: 2, keepAlive: nil) { photo in
+            XCTAssertEqual(photo.map { [UInt8]($0) }, bgra)
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 5)
     }
 
     func testPhotoIsThreeByFour() {

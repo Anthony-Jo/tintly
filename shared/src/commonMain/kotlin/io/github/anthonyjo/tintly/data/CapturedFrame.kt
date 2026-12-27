@@ -1,27 +1,18 @@
 package io.github.anthonyjo.tintly.data
 
-/**
- * One rendered frame read back from GL: tightly packed RGBA rows, bottom row first
- * (GL's origin is the lower-left corner).
- */
+/** One rendered frame read back from the GPU: tightly packed rows, top row first, 4 bytes per pixel. */
 class CapturedFrame(
     val width: Int,
     val height: Int,
-    val rgbaBottomUp: ByteArray,
+    val pixels: ByteArray,
+    val order: PixelOrder,
 ) {
+    /** The byte order the platform's GPU delivers. Its JPEG encoder takes the same order as is. */
+    enum class PixelOrder { RGBA, BGRA }
+
     init {
         require(width > 0 && height > 0)
-        require(rgbaBottomUp.size == width * height * BYTES_PER_PIXEL)
-    }
-
-    /** RGBA rows top row first, as Bitmap expects. */
-    fun rgbaTopDown(): ByteArray {
-        val rowBytes = width * BYTES_PER_PIXEL
-        val out = ByteArray(rgbaBottomUp.size)
-        for (row in 0 until height) {
-            rgbaBottomUp.copyInto(out, (height - 1 - row) * rowBytes, row * rowBytes, (row + 1) * rowBytes)
-        }
-        return out
+        require(pixels.size == width * height * BYTES_PER_PIXEL)
     }
 
     companion object {

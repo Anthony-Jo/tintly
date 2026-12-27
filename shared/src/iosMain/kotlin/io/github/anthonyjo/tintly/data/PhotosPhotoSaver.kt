@@ -52,8 +52,12 @@ internal class PhotosPhotoSaver : PhotoSaver {
 }
 
 internal fun CapturedFrame.toJpeg(): ByteArray {
-    val info = ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.OPAQUE, ColorSpace.sRGB)
-    val image = Image.makeRaster(info, rgbaTopDown(), width * CapturedFrame.BYTES_PER_PIXEL)
+    val colorType = when (order) {
+        CapturedFrame.PixelOrder.RGBA -> ColorType.RGBA_8888
+        CapturedFrame.PixelOrder.BGRA -> ColorType.BGRA_8888
+    }
+    val info = ImageInfo(width, height, colorType, ColorAlphaType.OPAQUE, ColorSpace.sRGB)
+    val image = Image.makeRaster(info, pixels, width * CapturedFrame.BYTES_PER_PIXEL)
     try {
         val data = checkNotNull(image.encodeToData(EncodedImageFormat.JPEG, JPEG_QUALITY)) { "JPEG encoding failed" }
         return data.bytes.also { data.close() }

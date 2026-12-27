@@ -12,17 +12,17 @@ class PhotosPhotoSaverTest {
     fun `jpeg keeps size and has the top of the picture at the top`() {
         val width = 32
         val height = 48
-        // Bottom row first: the lower half blue, then the upper half red.
+        // BGRA, top row first: the upper half red, then the lower half blue.
         val pixels = ByteArray(width * height * 4) { i ->
-            val lower = i / 4 / width < height / 2
+            val lower = i / 4 / width >= height / 2
             when (i % 4) {
-                0 -> if (lower) 0 else -1
-                2 -> if (lower) -1 else 0
+                0 -> if (lower) -1 else 0
+                2 -> if (lower) 0 else -1
                 3 -> -1
                 else -> 0
             }
         }
-        val image = Image.makeFromEncoded(CapturedFrame(width, height, pixels).toJpeg())
+        val image = Image.makeFromEncoded(CapturedFrame(width, height, pixels, CapturedFrame.PixelOrder.BGRA).toJpeg())
         assertEquals(width to height, image.width to image.height)
         val bitmap = Bitmap.makeFromImage(image)
         val top = bitmap.getColor(width / 2, 4)

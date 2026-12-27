@@ -30,8 +30,8 @@ internal fun IosCameraPreview(
         graphics.createCamera(object : IosCameraListener {
             override fun onFrameStats(summary: FrameStats.Summary) = callbacks.onFrameStats(summary)
 
-            override fun onPhoto(rgbaBottomUp: NSData, width: Int, height: Int) =
-                callbacks.onFrameCaptured(CapturedFrame(width, height, rgbaBottomUp.toByteArray()))
+            override fun onPhoto(bgraTopDown: NSData, width: Int, height: Int) =
+                callbacks.onFrameCaptured(CapturedFrame(width, height, bgraTopDown.toByteArray(), CapturedFrame.PixelOrder.BGRA))
 
             override fun onPhotoFailed(reason: String) = callbacks.onCaptureFailed(IllegalStateException(reason))
         })

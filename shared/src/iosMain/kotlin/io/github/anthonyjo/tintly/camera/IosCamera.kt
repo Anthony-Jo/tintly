@@ -25,8 +25,8 @@ interface IosCameraEngine {
 interface IosCameraListener {
     fun onFrameStats(summary: FrameStats.Summary)
 
-    /** The filtered picture as tightly packed RGBA rows, bottom row first. */
-    fun onPhoto(rgbaBottomUp: NSData, width: Int, height: Int)
+    /** The filtered picture as tightly packed BGRA rows, top row first. */
+    fun onPhoto(bgraTopDown: NSData, width: Int, height: Int)
     fun onPhotoFailed(reason: String)
 }
 

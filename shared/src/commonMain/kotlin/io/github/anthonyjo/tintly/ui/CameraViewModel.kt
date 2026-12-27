@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 class CameraViewModel(
     private val settings: SettingsRepository,
@@ -23,6 +24,9 @@ class CameraViewModel(
 
     private val _uiState = MutableStateFlow(CameraUiState())
     val uiState: StateFlow<CameraUiState> = _uiState.asStateFlow()
+
+    /** When the shutter was pressed, for the performance log. */
+    private var shutterAt: TimeSource.Monotonic.ValueTimeMark? = null
 
     init {
         viewModelScope.launch {
@@ -72,6 +76,7 @@ class CameraViewModel(
                 it.copy(capture = CaptureStatus.Saving)
             }
         }
+        if (started) shutterAt = TimeSource.Monotonic.markNow()
         return started
     }
 
@@ -79,7 +84,9 @@ class CameraViewModel(
     fun onFrameCaptured(frame: CapturedFrame) {
         viewModelScope.launch {
             val status = try {
-                CaptureStatus.Saved(photoSaver.save(frame))
+                CaptureStatus.Saved(photoSaver.save(frame)).also {
+                    shutterAt?.let { println("TintlyPerf shutterToSavedMs=${it.elapsedNow().inWholeMilliseconds}") }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

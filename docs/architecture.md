@@ -118,7 +118,7 @@ sequenceDiagram
 
 - 저장 중에 셔터를 다시 누르면 `onShutter()`가 `false`를 돌려주고 무시합니다.
 - 미리보기가 연결되지 않았거나 읽기·저장이 실패하면 `Failed`로 끝나, 셔터를 다시 누를 수 있습니다.
-- 두 플랫폼은 `CapturedFrame`(RGBA, 아래 줄부터)이라는 같은 형식으로 결과를 넘깁니다.
+- 두 플랫폼은 `CapturedFrame`(위 줄부터, 색 순서는 Android RGBA·iOS BGRA)이라는 같은 형식으로 결과를 넘깁니다.
 
 ## 4. Android와 iOS 비교
 
@@ -128,7 +128,7 @@ sequenceDiagram
 | 프레임 → GPU | `SurfaceTexture` (OES 텍스처) | `CVMetalTextureCache` (복사 없이 Metal 텍스처로) |
 | 필터 | OpenGL ES 셰이더 (GLSL ES 1.00) | Metal 셰이더 (앱 실행 중 컴파일) |
 | 화면 | `GLSurfaceView`를 `AndroidView`로 | `CAMetalLayer`를 `UIKitView`로 |
-| 촬영 | 방금 그린 화면을 `glReadPixels`로 읽음 → 크기는 미리보기 영역 | 같은 프레임을 카메라 해상도(1440×1920)로 한 번 더 그림 |
+| 촬영 | 방금 그린 화면을 `glReadPixels`로 읽음(PBO로 비동기) → 크기는 미리보기 영역 | 같은 프레임을 카메라 해상도(1440×1920)로 한 번 더 그림 |
 | 저장 | MediaStore `Pictures/Tintly` (Android 9 이하는 파일로 직접) | 사진 앱에 추가 (`PHPhotoLibrary`) |
 | 권한 | 시작할 때 카메라 (Android 9 이하는 저장 공간도) | 시작할 때 카메라, 첫 촬영 때 "사진 추가"만 |
 | 버튼 이미지 | 전용 EGL 컨텍스트에서 6종을 한 장에 그려 나눔 | Metal로 필터마다 한 장씩 그림 |
@@ -140,14 +140,14 @@ sequenceDiagram
 | --- | --- | --- |
 | 화면, 상태 변경 이벤트 | 메인 스레드 | 메인 스레드 |
 | 미리보기 그리기 | `GLSurfaceView`의 GL 스레드 | 카메라 큐 (`tintly.camera`) |
-| 촬영한 프레임 읽기 | GL 스레드 | 카메라 큐에서 그리고 읽은 뒤, 픽셀 순서 변환은 전역 큐 |
+| 촬영한 프레임 읽기 | GL 스레드에서 읽기를 시작하고, 픽셀 복사는 촬영 스레드(`TintlyCapture`) | 카메라 큐에서 그리기를 맡기고, 픽셀 복사는 전역 큐 |
 | JPEG 변환·저장 | `Dispatchers.IO` | `Dispatchers.Default` |
 | 버튼 이미지 | `Dispatchers.Default` | `Dispatchers.Default` |
 
 - 화면 주사율에 맞춰 계속 그리지 않고, 새 카메라 프레임이 오면 그립니다. Android는 `RENDERMODE_WHEN_DIRTY`(필터를 바꾸거나 셔터를 누를 때도 한 번 그림), iOS는 카메라 콜백을 씁니다. iOS는 처리하지 못한 늦은 프레임을 버립니다(`alwaysDiscardsLateVideoFrames`).
 - FPS는 렌더링 스레드에서 바로 `MutableStateFlow.update`로 올립니다. 여러 스레드에서 불러도 안전한 함수입니다.
 - 촬영 결과는 `viewModelScope`를 거쳐 저장용 스레드로 넘어갑니다.
-- 촬영하는 프레임에서는 두 플랫폼 모두 렌더링 스레드가 GPU 결과를 기다립니다.
+- 촬영할 때 렌더링 스레드는 GPU 결과를 기다리지 않습니다. Android는 펜스를 확인하고, iOS는 완료 콜백을 받습니다. 전후 측정은 [검증문서 07](verification/07-performance.md)에 있습니다.
 
 측정값(필터별 FPS, 렌더 시간, 메모리)은 [검증문서 05](verification/05-kmp-ios.md)에 있습니다. iPhone 14 Pro에서는 6종 모두 약 30fps이고 프레임당 렌더 CPU 시간은 0.22~0.28ms입니다. GPU 시간은 따로 재지 않았습니다.
 
@@ -187,10 +187,9 @@ Metal의 화면 버퍼(drawable)는 개수가 정해져 있어 프레임마다 �
 ### iOS 최적화 계획
 Android까지 포함한 전체 계획과 측정 방법은 [작업지시서 07](work-orders/07-performance.md)에 있습니다.
 
-코드를 읽고 찾은 후보입니다. **아직 구현하지 않았고 효과도 재지 않았습니다.** 별도 PR에서 전후를 측정하며 진행합니다.
+촬영 최적화는 끝났습니다. 아래는 코드를 읽고 찾은 남은 후보입니다. **아직 구현하지 않았고 효과도 재지 않았습니다.** 별도 PR에서 전후를 측정하며 진행합니다.
 
 | # | 지금 코드 | 계획 |
 | --- | --- | --- |
-| 1. 촬영 때 픽셀 복사 | 사진 한 장이 Metal 텍스처 → Swift `Data` → 순서를 바꾼 `Data` → Kotlin `ByteArray` → 위아래를 되돌린 `ByteArray`로 복사됩니다. `rgbaBottomUp`에서 뒤집은 것을 `rgbaTopDown`에서 다시 뒤집습니다 | 위아래 순서를 한 가지로 맞춰 두 번 뒤집지 않게 하고 중간 복사를 줄입니다. 촬영 중 최대 메모리와 저장 시간을 비교합니다 |
-| 2. 셰이더 컴파일 | 앱을 실행할 때마다 `FilterRenderer`가 셰이더 6개를 소스에서 컴파일합니다. 카메라 화면을 만드는 메인 스레드가 이 작업을 하거나 끝나기를 기다릴 수 있습니다 | 빌드할 때 미리 컴파일하거나 결과를 저장해 다시 쓰는 방법을 비교합니다. 앱 시작부터 첫 프레임까지의 시간을 잽니다 |
-| 3. 버튼 사진 디코딩 | `renderSquare`가 필터마다 불려 같은 샘플 사진을 6번 디코딩합니다 | 한 번 디코딩한 텍스처를 6종에 같이 씁니다. 버튼 이미지가 준비되는 시간을 잽니다 |
+| 1. 셰이더 컴파일 | 앱을 실행할 때마다 `FilterRenderer`가 셰이더 6개를 소스에서 컴파일합니다. 카메라 화면을 만드는 메인 스레드가 이 작업을 하거나 끝나기를 기다릴 수 있습니다 | 빌드할 때 미리 컴파일하거나 결과를 저장해 다시 쓰는 방법을 비교합니다. 앱 시작부터 첫 프레임까지의 시간을 잽니다 |
+| 2. 버튼 사진 디코딩 | `renderSquare`가 필터마다 불려 같은 샘플 사진을 6번 디코딩합니다 | 한 번 디코딩한 텍스처를 6종에 같이 씁니다. 버튼 이미지가 준비되는 시간을 잽니다 |

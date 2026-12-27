@@ -23,9 +23,10 @@ class MediaStorePhotoSaver(
 ) : PhotoSaver {
 
     override suspend fun save(frame: CapturedFrame): String = withContext(Dispatchers.IO) {
+        require(frame.order == CapturedFrame.PixelOrder.RGBA) { "Bitmap takes RGBA, not ${frame.order}" }
         val bitmap = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
         try {
-            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(frame.rgbaTopDown()))
+            bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(frame.pixels))
             val name = "Tintly_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date()) + ".jpg"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 saveScoped(bitmap, name)
