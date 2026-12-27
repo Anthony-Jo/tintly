@@ -9,6 +9,8 @@ import io.github.anthonyjo.tintly.filter.FrameStats
 const val PREVIEW_ASPECT_WIDTH = 3
 const val PREVIEW_ASPECT_HEIGHT = 4
 
+// 공통 화면과 플랫폼 카메라 사이의 경계. 화면 → 카메라는 PreviewController와 CameraPreviewSlot, 카메라 → 화면은
+// PreviewCallbacks로 오간다. expect/actual 대신 인터페이스를 쓰므로 테스트에서 가짜 미리보기를 넣을 수 있다.
 /** What a platform's preview renderer reports back. Any thread. */
 interface PreviewCallbacks {
     /** About twice a second. */

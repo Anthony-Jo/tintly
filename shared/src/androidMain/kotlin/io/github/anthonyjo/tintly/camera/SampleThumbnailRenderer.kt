@@ -19,6 +19,9 @@ import java.nio.ByteOrder
  * Draws one square photo through every filter's fragment shader, the same filter bodies the camera
  * preview uses, and returns one bitmap per filter id. It runs once, on the calling thread, in a
  * short-lived offscreen EGL context of its own, so it never touches the preview's GL thread.
+ *
+ * 화면 없이 GL을 쓰려면 GLSurfaceView가 대신 해 주던 EGL 준비를 직접 해야 한다([OffscreenEgl]).
+ * 실제 그림은 텍스처를 붙인 프레임버퍼(FBO)에 그리고 glReadPixels로 꺼낸다.
  */
 class SampleThumbnailRenderer(
     private val filters: List<FilterSpec> = Filters.all,
@@ -110,6 +113,8 @@ class SampleThumbnailRenderer(
         }
     }
 
+    // EGL은 GL과 화면 시스템을 잇는 층이다. display(연결), context(GL 상태), surface(그릴 곳)를 만들어
+    // eglMakeCurrent로 지금 스레드에 붙여야 GL 함수가 동작한다. 그림은 FBO에 그리므로 surface는 자리만 채우는 1x1이다.
     /** An EGL context with a 1x1 pbuffer surface, current on this thread until [release]. */
     private class OffscreenEgl {
         private val display: EGLDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)

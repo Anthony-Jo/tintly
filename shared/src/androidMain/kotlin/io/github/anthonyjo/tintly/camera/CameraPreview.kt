@@ -31,6 +31,9 @@ import io.github.anthonyjo.tintly.filter.CameraFacing
  * CameraX preview drawn through [FilterRenderer] in a [GLSurfaceView], hosted in Compose.
  * Rebinds the camera when [facing] changes and on every resume (the GL context is recreated
  * after a pause, so the camera needs a fresh surface).
+ *
+ * 프레임이 지나가는 길: CameraX → [Surface] → SurfaceTexture → OES 텍스처 → 필터 셰이더 → 화면.
+ * CameraX의 PreviewView를 쓰지 않는 것은 중간에 셰이더를 끼워 넣어야 하기 때문이다.
  */
 @Composable
 fun CameraPreview(
@@ -45,6 +48,7 @@ fun CameraPreview(
     val glView = remember { GLSurfaceView(context) }
     val renderer = remember {
         FilterRenderer(glView, callbacks).also {
+            // 셰이더는 ES 2.0 문법이지만, 촬영에 쓰는 PBO와 펜스(FrameReadback)가 ES 3.0부터 있다.
             glView.setEGLContextClientVersion(3)
             glView.setRenderer(it)
             glView.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
@@ -67,6 +71,8 @@ fun CameraPreview(
                     glView.onResume()
                     resumeCount++
                 }
+                // 순서가 중요하다. 복사 중인 GPU 메모리를 먼저 놓고, GL 스레드를 멈춘 뒤(onPause는 멈출 때까지 기다린다),
+                // 사라진 컨텍스트의 핸들을 잊는다.
                 Lifecycle.Event.ON_PAUSE -> {
                     renderer.onContextLosing()
                     glView.onPause()
@@ -82,6 +88,7 @@ fun CameraPreview(
         }
     }
 
+    // resumeCount가 키에 있어 복귀할 때마다 다시 연결한다. 0은 아직 ON_RESUME이 오지 않았다는 뜻이다.
     LaunchedEffect(facing, resumeCount) {
         if (resumeCount == 0) return@LaunchedEffect
         val provider = ProcessCameraProvider.awaitInstance(context)

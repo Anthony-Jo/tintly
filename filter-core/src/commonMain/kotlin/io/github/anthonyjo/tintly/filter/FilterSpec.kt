@@ -77,6 +77,7 @@ data class FilterSpec(
         internal fun placeholdersIn(body: String): Set<String> =
             PLACEHOLDER.findAll(body).map { it.groupValues[1] }.toSet()
 
+        // GLSL ES 1.00은 정수를 float로 자동 변환하지 않아서 "8"을 그대로 넣으면 컴파일 오류가 난다.
         /** GLSL ES 1.00 float literal: always has a decimal point (8 -> "8.0"). */
         internal fun glslFloat(value: Float): String {
             val text = value.toString()
