@@ -50,26 +50,34 @@ CameraX로 받은 카메라 프레임을 OpenGL ES 셰이더로 실시간 처리
 | 4 | (선택) Ktor 필터 프리셋 공유 서버 | ⏳ |
 
 ### 구조 (현재)
-```
-:filter-core (KMP: JVM, iOS)
-  FilterSpec · Filters · ShaderSource(GLSL) · MetalShaderSource(MSL) · FilterCarousel · FrameStats
+**화면·상태·필터는 한 번만 만들고, 카메라·GPU·저장만 플랫폼마다 따로 만들었습니다.**
 
-:shared (KMP + Compose Multiplatform)
-  commonMain   CameraScreen · FilterPicker ◀── CameraViewModel (StateFlow<CameraUiState>) ◀── DataStore
-               Koin 모듈 · 문자열(한/EN) · 버튼 사진
-  androidMain  CameraX Preview ─▶ SurfaceTexture ─▶ FilterRenderer (GLSurfaceView) ─▶ 화면
-                                                          │ glReadPixels (셔터)
-                                                          ▼
-                                                   MediaStore Pictures/Tintly
-  iosMain      권한 · 버튼 이미지 · Compose 화면 ◀─▶ Swift 카메라 인터페이스
-:app (Android)
-  BaseApplication (Koin) · MainActivity (SplashScreen) ─▶ :shared
-
-iosApp (Xcode, Swift)
-  AVCaptureSession ─▶ CVMetalTextureCache ─▶ FilterRenderer (Metal) ─▶ 화면 · 사진 앱
+```mermaid
+flowchart TB
+    subgraph common["두 앱이 함께 쓰는 코드"]
+        direction LR
+        ui["<b>화면</b><br/>Compose"] -->|"버튼"| vm["<b>상태</b><br/>ViewModel"]
+        vm -->|"새 상태"| ui
+        filters["<b>필터 6종</b><br/>계산식 하나로"]
+        vm ~~~ filters
+    end
+    common -->|"필터 선택, 셔터"| android["<b>Android</b><br/>CameraX<br/>OpenGL ES<br/>MediaStore"]
+    common -->|"필터 선택, 셔터"| ios["<b>iOS</b><br/>AVFoundation<br/>Metal<br/>사진 앱"]
+    classDef shared fill:#16697A,stroke:#0E4C59,color:#ffffff
+    classDef platform fill:#FFE3B3,stroke:#C98A1B,color:#3A2A00
+    class ui,vm,filters shared
+    class android,ios platform
 ```
+
+| 모듈 | 내용 |
+| --- | --- |
+| `:filter-core` | 필터 정의와 셰이더 생성 (순수 Kotlin) |
+| `:shared` | 화면, 상태, 설정 저장, Android 카메라·렌더러, 플랫폼별 사진 저장 |
+| `:app` | Android 앱 시작점 |
+| `iosApp` | iOS 앱 시작점, Swift 카메라와 Metal 렌더러 |
+
 MVVM + 단방향 데이터 흐름(UDF) 구조입니다. 화면·ViewModel·설정 저장(Repository)은 두 앱이 함께 쓰고, 카메라·GPU·사진 저장은 인터페이스 뒤에서 플랫폼별로 구현해 Koin으로 연결합니다(Ports & Adapters). 필터는 `FilterSpec` 하나에서 GLSL과 Metal 셰이더를 만듭니다.
-**자세한 내용: [아키텍처 문서](docs/architecture.md)** (패턴을 고른 이유, 동작 흐름, 스레드, 한계와 개선 계획)
+**자세한 내용: [아키텍처 문서](docs/architecture.md)** (클래스와 프레임 흐름, 패턴을 고른 이유, 스레드, 한계와 개선 계획)
 
 과제 당시의 기술 선택 이유(CameraX vs Camera2, GPU 셰이더 vs CPU 버퍼)와 성능 최적화 내용은 [출발점 문서](docs/origin/assignment-writeup.md)에 있습니다.
 
@@ -100,7 +108,24 @@ Started as a 3-day hiring assignment in February 2026. The original state is pre
 4. (Optional) Ktor server for sharing filter presets
 
 ### Architecture
-MVVM with unidirectional data flow, on Kotlin Multiplatform.
+**Screens, state and filters are written once; only the camera, GPU and photo saving are written per platform.** The pattern is MVVM with unidirectional data flow, on Kotlin Multiplatform.
+
+```mermaid
+flowchart TB
+    subgraph common["Shared by both apps"]
+        direction LR
+        ui["<b>Screen</b><br/>Compose"] -->|"taps"| vm["<b>State</b><br/>ViewModel"]
+        vm -->|"new state"| ui
+        filters["<b>6 filters</b><br/>defined once"]
+        vm ~~~ filters
+    end
+    common -->|"filter, shutter"| android["<b>Android</b><br/>CameraX<br/>OpenGL ES<br/>MediaStore"]
+    common -->|"filter, shutter"| ios["<b>iOS</b><br/>AVFoundation<br/>Metal<br/>Photos"]
+    classDef shared fill:#16697A,stroke:#0E4C59,color:#ffffff
+    classDef platform fill:#FFE3B3,stroke:#C98A1B,color:#3A2A00
+    class ui,vm,filters shared
+    class android,ios platform
+```
 
 | Module | Contents |
 | --- | --- |

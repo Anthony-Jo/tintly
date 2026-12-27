@@ -62,6 +62,22 @@ flowchart TD
 
 ## 3. 동작 흐름
 
+### 카메라 프레임이 화면에 나오기까지
+
+```mermaid
+flowchart TB
+    subgraph android["Android"]
+        a1["CameraX Preview"] --> a2["SurfaceTexture"] --> a3["FilterRenderer<br/>(OpenGL ES)"] --> a4["화면"]
+        a3 -.->|"셔터: glReadPixels"| a5["MediaStore<br/>Pictures/Tintly"]
+    end
+    subgraph ios["iOS"]
+        i1["AVCaptureSession"] --> i2["CVMetalTextureCache"] --> i3["FilterRenderer<br/>(Metal)"] --> i4["화면"]
+        i3 -.->|"셔터: 한 번 더 그림"| i5["사진 앱"]
+    end
+```
+
+실선은 프레임마다, 점선은 셔터를 눌렀을 때만 지나는 길입니다. 점선은 공통 ViewModel을 거칩니다([촬영·저장](#촬영저장)).
+
 ### 필터 선택
 
 ```mermaid
