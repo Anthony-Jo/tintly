@@ -46,8 +46,9 @@ class FrameReadbackTest {
         assertTrue(readback.poll())
         readback.stopCopying() // the preview is going away
         assertNull(readback.copy())
-        readback.finish()
-        readback.forget()
+        assertTrue(readback.isStopped)
+        readback.discard()
+        assertFalse(readback.isPending || readback.isStopped)
 
         readback.start(width, height) // and comes back
         GLES30.glFinish()

@@ -33,6 +33,8 @@ import javax.microedition.khronos.opengles.GL10
 class FilterRenderer(
     private val view: GLSurfaceView,
     private val callbacks: PreviewCallbacks,
+    /** The GL context was replaced, so the camera must be given a new surface. GL thread. */
+    private val onSurfaceLost: () -> Unit,
     private val filters: List<FilterSpec> = Filters.all,
 ) : GLSurfaceView.Renderer {
 
@@ -49,6 +51,10 @@ class FilterRenderer(
 
     @Volatile
     private var glReady = false
+
+    /** While paused there is no current GL context, so GL objects must wait to be freed. */
+    @Volatile
+    private var paused = false
 
     private val pendingRequest = AtomicReference<SurfaceRequest?>(null)
     private val captureRequested = AtomicBoolean(false)
@@ -104,17 +110,19 @@ class FilterRenderer(
 
     /** Call right before [GLSurfaceView.onResume]. */
     fun onResumed() {
+        paused = false
         cameraFrameArrived = false
         resumedAtMs = SystemClock.elapsedRealtime()
     }
 
     /** Call right before [GLSurfaceView.onPause]. May wait a moment for a photo being copied. */
-    fun onContextLosing() = readback.stopCopying()
+    fun onPausing() {
+        paused = true
+        readback.stopCopying()
+    }
 
-    /** Call right after [GLSurfaceView.onPause]: the EGL context and its textures are gone. */
-    fun onContextLost() {
-        glReady = false
-        readback.forget()
+    /** Call right after [GLSurfaceView.onPause]. The GL context may or may not survive. */
+    fun onPaused() {
         captureRequested.set(false)
         failCapture(IllegalStateException("Preview stopped"))
     }
@@ -136,7 +144,9 @@ class FilterRenderer(
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        val contextReplaced = surfaceTexture != null
         programs.clear() // handles from a lost context are invalid
+        readback.forget()
         val compileStartNs = System.nanoTime()
         filters.forEach { spec ->
             programs[spec.id] = createProgram(ShaderSource.VERTEX, ShaderSource.fragment(spec))
@@ -162,6 +172,7 @@ class FilterRenderer(
         perfStats.reset()
         glReady = true
         provideSurfaceIfReady()
+        if (contextReplaced) onSurfaceLost()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -174,6 +185,7 @@ class FilterRenderer(
         val texture = surfaceTexture ?: return
         val startNs = System.nanoTime()
         captureStats.onFrame(startNs)?.let(::logCapture)
+        if (readback.isStopped) readback.discard() // a photo cut off by a pause
 
         texture.updateTexImage()
         texture.getTransformMatrix(transformMatrix)
@@ -226,7 +238,7 @@ class FilterRenderer(
     }
 
     private fun collectCapture() {
-        if (!readback.isPending) return
+        if (paused || !readback.isPending) return
         val startNs = System.nanoTime()
         try {
             val ready = readback.poll()
@@ -250,6 +262,7 @@ class FilterRenderer(
     }
 
     private fun finishCapture() {
+        if (paused) return // discarded at the next frame
         val startNs = System.nanoTime()
         readback.finish()
         captureStats.addRenderThreadTime(System.nanoTime() - startNs)

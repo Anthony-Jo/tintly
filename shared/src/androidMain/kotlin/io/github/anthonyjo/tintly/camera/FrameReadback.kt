@@ -12,7 +12,7 @@ import java.nio.ByteBuffer
  *    on a Galaxy A34 this step made the GL thread lose more time than a plain glReadPixels,
  * 4. [finish] frees the buffer.
  *
- * One read at a time. GL thread only, except [copy], [stopCopying] and [forget].
+ * One read at a time. GL thread only, except [copy] and [stopCopying].
  */
 internal class FrameReadback {
     private var buffer = 0
@@ -104,7 +104,17 @@ internal class FrameReadback {
         mapped = null
     }
 
-    /** Drops everything from a lost GL context and allows new reads. The GL thread must not be running. */
+    /** True between [stopCopying] and [discard] or [forget]. */
+    val isStopped: Boolean get() = synchronized(lock) { stopped }
+
+    /** Frees whatever a stopped read left behind and allows new reads. */
+    fun discard() {
+        if (fence != 0L) GLES30.glDeleteSync(fence)
+        if (buffer != 0) deleteBuffer() // also unmaps
+        forget()
+    }
+
+    /** Drops everything from a lost GL context and allows new reads. */
     fun forget() {
         fence = 0L
         buffer = 0
