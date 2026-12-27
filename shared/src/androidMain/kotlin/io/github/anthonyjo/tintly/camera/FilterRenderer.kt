@@ -29,6 +29,9 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * Draws CameraX preview frames (an external OES texture) through the selected filter's fragment
  * shader. All GL work runs on the GLSurfaceView thread; the public methods are thread-safe.
+ *
+ * GL 함수는 컨텍스트가 붙은 스레드에서만 동작한다. 그래서 다른 스레드에서 온 요청은 값만 바꿔 두거나
+ * `view.queueEvent`로 GL 스레드에 넘긴다.
  */
 class FilterRenderer(
     private val view: GLSurfaceView,
@@ -70,6 +73,7 @@ class FilterRenderer(
     private var width = 0
     private var height = 0
     private val transformMatrix = FloatArray(16)
+    // 화면을 덮는 사각형의 네 꼭짓점(x, y)과 텍스처 좌표. 네이티브 드라이버가 주소로 읽으므로 direct 버퍼여야 한다.
     private val vertexBuffer = floatBuffer(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
     private val textureBuffer = floatBuffer(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
 
@@ -84,6 +88,8 @@ class FilterRenderer(
     private var lastDisplayReportNs = 0L
     private var lastPerfReportNs = 0L
 
+    // CameraX의 Surface 요청과 GL 준비(onSurfaceCreated)는 어느 쪽이 먼저 올지 모른다. 요청을 보관해 두고
+    // 양쪽에서 모두 provideSurfaceIfReady()를 불러, 둘 다 갖춰졌을 때 한 번만 응답한다.
     /** Give this to [Preview.setSurfaceProvider]. */
     val surfaceProvider = Preview.SurfaceProvider { request ->
         pendingRequest.getAndSet(request)?.willNotProvideSurface()
@@ -135,6 +141,7 @@ class FilterRenderer(
         }
     }
 
+    /** 처음 한 번이 아니라 컨텍스트가 새로 생길 때마다, 즉 앱이 돌아올 때마다 불린다. */
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         programs.clear() // handles from a lost context are invalid
         val compileStartNs = System.nanoTime()
@@ -175,6 +182,8 @@ class FilterRenderer(
         val startNs = System.nanoTime()
         captureStats.onFrame(startNs)?.let(::logCapture)
 
+        // 가장 최근 카메라 프레임을 OES 텍스처에 붙인다. 행렬에는 센서 방향에 맞춘 회전과 잘라낼 영역이 들어 있어
+        // 텍스처 좌표에 곱해야 그림이 바로 선다.
         texture.updateTexImage()
         texture.getTransformMatrix(transformMatrix)
 
@@ -198,6 +207,7 @@ class FilterRenderer(
 
         val drawNs = System.nanoTime() - startNs
         logFirstFrame()
+        // 화면에 내보내기(eglSwapBuffers) 전이라, 방금 필터를 입혀 그린 그림이 아직 프레임버퍼에 있다.
         if (!readback.isPending && captureRequested.getAndSet(false)) {
             captureStats.onCapture(startNs)
             val captureNs = System.nanoTime()
@@ -231,6 +241,7 @@ class FilterRenderer(
         try {
             val ready = readback.poll()
             captureStats.addRenderThreadTime(System.nanoTime() - startNs)
+            // 매핑된 GPU 메모리는 읽기가 느릴 수 있어 복사는 촬영 스레드에 맡기고, 버퍼 정리만 GL 스레드로 되돌린다.
             if (ready) copyExecutor.execute(::deliverCapture) else pollCaptureLater()
         } catch (error: Exception) {
             failCapture(error)
@@ -311,6 +322,7 @@ class FilterRenderer(
         val texture = surfaceTexture
         if (!glReady || texture == null) return
         val request = pendingRequest.getAndSet(null) ?: return
+        // 카메라는 Surface에 쓰고 GL은 같은 버퍼를 텍스처로 읽으므로, CPU로 픽셀을 복사하지 않는다.
         texture.setDefaultBufferSize(request.resolution.width, request.resolution.height)
         val surface = Surface(texture)
         request.provideSurface(surface, ContextCompat.getMainExecutor(view.context)) { surface.release() }

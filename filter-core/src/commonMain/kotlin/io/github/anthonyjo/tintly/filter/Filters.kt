@@ -12,6 +12,7 @@ object Filters {
         placeholderRgb = 0x5B6B7C,
     )
 
+    // 단순 평균이 아니라 눈이 느끼는 밝기에 맞춘 비율이다. 초록을 가장 밝게, 파랑을 가장 어둡게 느낀다.
     val GRAYSCALE = FilterSpec(
         id = "grayscale",
         nameKey = "filter_title_grayscale",
@@ -38,6 +39,8 @@ object Filters {
         placeholderRgb = 0x3E8E90,
     )
 
+    // 중심에서 0.4까지는 그대로, 0.8에서 완전히 검게 되도록 부드럽게 어두워진다. 텍스처 좌표(0~1) 기준 거리이며
+    // 모서리가 약 0.71이라 완전히 검어지지는 않는다.
     val VIGNETTE = FilterSpec(
         id = "vignette",
         nameKey = "filter_title_vignette",
@@ -51,6 +54,7 @@ object Filters {
         placeholderRgb = 0x3A3350,
     )
 
+    // 0~1 색 값을 levels로 곱해 내림하고 다시 나눠, 연속된 색을 몇 단계로 끊는다.
     val POSTERIZE = FilterSpec(
         id = "posterize",
         nameKey = "filter_title_posterize",

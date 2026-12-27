@@ -44,6 +44,7 @@ class MediaStorePhotoSaver(
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, MIME_JPEG)
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$ALBUM")
+            // 다 쓸 때까지 다른 앱에 보이지 않게 한다. 저장이 끝나면 아래에서 0으로 바꾼다.
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)

@@ -13,6 +13,10 @@ import java.nio.ByteBuffer
  * 4. [finish] frees the buffer.
  *
  * One read at a time. GL thread only, except [copy], [stopCopying] and [forget].
+ *
+ * 평범한 glReadPixels는 GPU가 앞의 그리기를 모두 끝낼 때까지 GL 스레드를 세운다. PBO(pixel buffer object)는
+ * GPU 쪽에 두는 픽셀 버퍼이고, 펜스는 "여기까지 끝났는지" 물어볼 수 있는 표시다. 둘을 쓰면 기다리지 않고
+ * 읽기를 맡긴 뒤 나중에 확인할 수 있다.
  */
 internal class FrameReadback {
     private var buffer = 0
@@ -41,6 +45,7 @@ internal class FrameReadback {
         buffer = ids[0]
         GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer)
         GLES30.glBufferData(GLES30.GL_PIXEL_PACK_BUFFER, byteCount, null, GLES30.GL_STREAM_READ)
+        // PBO가 연결되어 있으면 마지막 인자는 메모리가 아니라 PBO 안의 시작 위치다. 복사를 예약만 하고 바로 돌아온다.
         GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, 0)
         GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
         val error = GLES30.glGetError()
@@ -69,6 +74,7 @@ internal class FrameReadback {
             deleteBuffer()
             error("The frame could not be read")
         }
+        // 매핑: GPU 버퍼를 CPU가 읽을 수 있는 ByteBuffer로 보이게 한다. unmap하면 이 주소는 더 이상 쓸 수 없다.
         synchronized(lock) { if (!stopped) mapped = pixels }
         return true
     }

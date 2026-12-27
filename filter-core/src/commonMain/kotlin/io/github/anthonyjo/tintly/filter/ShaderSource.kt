@@ -7,6 +7,8 @@ package io.github.anthonyjo.tintly.filter
 object ShaderSource {
     /** What the fragment shader samples. The filter body is the same for both. */
     enum class Input {
+        // 카메라 버퍼는 보통 YUV 같은 기기 고유 형식이라 일반 텍스처로 읽을 수 없다. OES 외부 텍스처로 읽으면
+        // 드라이버가 RGB로 바꿔 준다. 그래서 확장 선언과 전용 샘플러(samplerExternalOES)가 필요하다.
         /** CameraX frames: an external OES texture. */
         CAMERA,
 
@@ -14,6 +16,7 @@ object ShaderSource {
         IMAGE,
     }
 
+    // u_TransformMatrix는 SurfaceTexture가 프레임마다 주는 회전·자르기 행렬이다. 샘플 사진에는 단위 행렬을 넣는다.
     const val VERTEX: String = "#version 100\n" +
         "attribute vec4 a_Position;\n" +
         "attribute vec2 a_TexCoord;\n" +

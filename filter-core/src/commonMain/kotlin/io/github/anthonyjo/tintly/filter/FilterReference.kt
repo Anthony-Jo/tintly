@@ -26,6 +26,7 @@ object FilterReference {
             Filters.INVERT.id -> pack(1 - r, 1 - g, 1 - b)
             Filters.VIGNETTE.id -> {
                 val distance = sqrt((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5))
+                // 아래 두 줄은 GLSL의 smoothstep(0.8, 0.4, distance)을 풀어 쓴 식이다.
                 val t = ((distance - 0.8) / (0.4 - 0.8)).coerceIn(0.0, 1.0)
                 val shade = t * t * (3 - 2 * t)
                 pack(r * shade, g * shade, b * shade)

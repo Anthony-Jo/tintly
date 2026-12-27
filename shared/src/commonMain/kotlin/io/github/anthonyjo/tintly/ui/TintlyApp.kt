@@ -41,6 +41,7 @@ fun TintlyApp(
             state = state,
             onSelectFilter = viewModel::selectFilter,
             onToggleCamera = viewModel::toggleCamera,
+            // 상태를 먼저 Saving으로 바꾼 다음 촬영을 요청한다. 요청하지 못했으면 바로 실패로 끝내야 셔터가 다시 풀린다.
             onShutter = {
                 if (viewModel.onShutter() && !controller.capture()) {
                     viewModel.onCaptureFailed(IllegalStateException("Preview not ready"))

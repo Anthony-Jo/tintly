@@ -25,6 +25,7 @@ class DataStoreSettingsRepository(
 ) : SettingsRepository {
 
     override val settings: Flow<CameraSettings> = dataStore.data
+        // 설정 파일을 읽지 못해도 앱은 기본값으로 켜져야 한다.
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { prefs ->
             CameraSettings(

@@ -63,6 +63,7 @@ class CameraViewModel(
         viewModelScope.launch { settings.setFacing(facing) }
     }
 
+    // 렌더링 스레드와 메인 스레드가 같은 상태를 바꾸므로, value = 대신 원자적으로 바꾸는 update를 쓴다.
     /** Called from the render thread. */
     fun onFrameStats(fps: Double, frameMs: Double) {
         _uiState.update { it.copy(fps = fps, frameMs = frameMs) }

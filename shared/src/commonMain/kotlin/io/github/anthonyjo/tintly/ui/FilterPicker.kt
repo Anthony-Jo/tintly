@@ -69,6 +69,7 @@ fun FilterPicker(
     val scope = rememberCoroutineScope()
     val currentOnSelect by rememberUpdatedState(onSelect)
 
+    // 화면이 처음 뜰 때도 "멈춤"이 한 번 와서 지금 필터가 다시 선택되지만, ViewModel이 같은 id는 무시한다.
     // Commit the centred item once scrolling (fling + snap, or a tap's animation) stops.
     LaunchedEffect(listState, carousel) {
         snapshotFlow { listState.isScrollInProgress }
