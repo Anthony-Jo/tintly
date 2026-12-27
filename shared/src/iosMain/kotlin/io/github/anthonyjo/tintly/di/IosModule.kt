@@ -15,6 +15,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
+// Android의 androidModule과 같은 자리다. Context가 필요 없는 대신 Swift가 만든 graphics를 받는다.
 internal fun iosModule(graphics: IosGraphics) = module {
     single { graphics }
     single<DataStore<Preferences>> { PreferenceDataStoreFactory.createWithPath { settingsPath().toPath() } }
@@ -22,6 +23,8 @@ internal fun iosModule(graphics: IosGraphics) = module {
     factory<PhotoSaver> { PhotosPhotoSaver() }
 }
 
+// Application Support는 사용자에게 보이지 않는 앱 전용 폴더로 context.filesDir에 해당한다.
+// 인자 true는 폴더가 없으면 만들라는 뜻이고, 마지막 null은 오류를 받을 자리를 쓰지 않는다는 뜻이다.
 @OptIn(ExperimentalForeignApi::class)
 private fun settingsPath(): String {
     val directory = checkNotNull(

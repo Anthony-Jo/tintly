@@ -21,6 +21,9 @@ import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.posix.memcpy
 
+// Android의 SamplePhotoThumbnailSource에 해당한다. 그리기는 Swift(AppGraphics.renderSquares)가 하고,
+// 돌아온 픽셀을 Compose 이미지로 바꾼다. org.jetbrains.skia는 iOS의 Compose가 그림을 그릴 때 쓰는 Skia 라이브러리로,
+// 여기서는 android.graphics.Bitmap의 자리를 대신한다.
 /** Renders the sample photo through every filter once, off the main thread. */
 internal class MetalThumbnailSource(private val graphics: IosGraphics) : FilterThumbnailSource {
     override suspend fun load(): Map<String, ImageBitmap> = withContext(Dispatchers.Default) {
@@ -41,6 +44,9 @@ object SamplePhoto {
     fun data(): NSData = runBlocking { Res.readBytes(SAMPLE_PHOTO_PATH).toNSData() }
 }
 
+// 아래 두 함수는 Kotlin의 ByteArray와 iOS의 NSData를 서로 복사한다. C 함수에는 메모리 주소를 넘겨야 하는데,
+// Kotlin/Native의 배열은 가비지 컬렉터가 관리하므로 usePinned로 블록이 끝날 때까지 자리를 고정하고 주소를 얻는다.
+// ExperimentalForeignApi는 이런 C 연동 기능이 아직 실험 단계라서 필요한 표시다.
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun ByteArray.toNSData(): NSData =
     if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }

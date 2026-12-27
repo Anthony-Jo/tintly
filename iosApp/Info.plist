@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
+<!-- AndroidManifest.xml에 해당하는 파일. key 다음 줄이 그 값이다.
+     앱 이름과 화면 방향처럼 여기 없는 항목은 빌드할 때 Xcode 프로젝트 설정에서 채워진다. -->
 <dict>
+	<!-- 120Hz 화면에서 60Hz를 넘는 갱신을 허용한다. Compose Multiplatform이 이 설정을 요구한다. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- 권한을 물을 때 보여 줄 이유. 이 항목 없이 카메라나 사진에 접근하면 iOS가 앱을 종료시킨다.
+	     실제로 보이는 문구는 en.lproj, ko.lproj의 InfoPlist.strings가 언어별로 바꾼다. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Tintly uses the camera to show the filtered preview.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Tintly adds the photos you take to your library.</string>
+	<!-- 앱이 켜지는 동안 보이는 화면. windowSplashScreenBackground처럼 배경색만 정했다. -->
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
