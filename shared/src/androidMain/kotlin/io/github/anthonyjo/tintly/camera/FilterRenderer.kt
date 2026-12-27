@@ -4,6 +4,8 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
+import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import androidx.camera.core.Preview
@@ -54,6 +56,13 @@ class FilterRenderer(
     /** A photo was asked for and not answered yet; whoever clears it answers, so exactly once. */
     private val captureOpen = AtomicBoolean(false)
 
+    /** For the performance log: when the preview last came to the front; 0 once its first frame is drawn. */
+    @Volatile
+    private var resumedAtMs = 0L
+
+    @Volatile
+    private var cameraFrameArrived = false
+
     // GL thread state
     private val programs = HashMap<String, Program>()
     private var textureId = 0
@@ -93,6 +102,12 @@ class FilterRenderer(
         view.requestRender()
     }
 
+    /** Call right before [GLSurfaceView.onResume]. */
+    fun onResumed() {
+        cameraFrameArrived = false
+        resumedAtMs = SystemClock.elapsedRealtime()
+    }
+
     /** Call right before [GLSurfaceView.onPause]. May wait a moment for a photo being copied. */
     fun onContextLosing() = readback.stopCopying()
 
@@ -122,9 +137,11 @@ class FilterRenderer(
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         programs.clear() // handles from a lost context are invalid
+        val compileStartNs = System.nanoTime()
         filters.forEach { spec ->
             programs[spec.id] = createProgram(ShaderSource.VERTEX, ShaderSource.fragment(spec))
         }
+        Log.i(PERF_TAG, String.format(Locale.US, "shaders count=%d compileMs=%.1f", filters.size, (System.nanoTime() - compileStartNs) / 1e6))
 
         val textures = IntArray(1)
         GLES20.glGenTextures(1, textures, 0)
@@ -136,7 +153,10 @@ class FilterRenderer(
         surfaceTexture?.release()
         // Each new camera frame triggers one draw (RENDERMODE_WHEN_DIRTY).
         surfaceTexture = SurfaceTexture(textureId).apply {
-            setOnFrameAvailableListener { view.requestRender() }
+            setOnFrameAvailableListener {
+                cameraFrameArrived = true
+                view.requestRender()
+            }
         }
         displayStats.reset()
         perfStats.reset()
@@ -177,6 +197,7 @@ class FilterRenderer(
         GLES20.glDisableVertexAttribArray(program.texCoord)
 
         val drawNs = System.nanoTime() - startNs
+        logFirstFrame()
         if (!readback.isPending && captureRequested.getAndSet(false)) {
             captureStats.onCapture(startNs)
             val captureNs = System.nanoTime()
@@ -236,6 +257,15 @@ class FilterRenderer(
 
     private fun failCapture(error: Exception) {
         if (captureOpen.compareAndSet(true, false)) callbacks.onCaptureFailed(error)
+    }
+
+    /** The first camera picture after coming to the front; earlier draws are empty. */
+    private fun logFirstFrame() {
+        val resumedAt = resumedAtMs
+        if (resumedAt == 0L || !cameraFrameArrived) return
+        resumedAtMs = 0L
+        val now = SystemClock.elapsedRealtime()
+        Log.i(PERF_TAG, "firstFrame sinceResumeMs=${now - resumedAt} sinceProcessStartMs=${now - Process.getStartElapsedRealtime()}")
     }
 
     private fun logCapture(s: CaptureStats.Summary) {

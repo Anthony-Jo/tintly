@@ -37,8 +37,11 @@ class CameraViewModel(
         }
         // Once per ViewModel: the buttons keep their placeholder colours if rendering fails.
         viewModelScope.launch {
+            val startedAt = TimeSource.Monotonic.markNow()
             val thumbnails = try {
-                thumbnailSource.load()
+                thumbnailSource.load().also {
+                    println("TintlyPerf thumbnailsMs=${startedAt.elapsedNow().inWholeMilliseconds}")
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

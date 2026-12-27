@@ -1,5 +1,6 @@
 import CoreGraphics
 import Metal
+import QuartzCore
 import Shared
 import simd
 
@@ -23,6 +24,7 @@ final class FilterRenderer {
         }
         self.device = device
         self.queue = queue
+        let compileStart = CACurrentMediaTime()
         var pipelines: [String: MTLRenderPipelineState] = [:]
         for spec in Filters.shared.all {
             let source = MetalShaderSource.shared.library(spec: spec, values: [:])
@@ -38,6 +40,8 @@ final class FilterRenderer {
             pipelines[spec.id] = try device.makeRenderPipelineState(descriptor: descriptor)
         }
         self.pipelines = pipelines
+        NSLog("TintlyPerf shaders count=%d compileMs=%.1f mainThread=%d",
+              pipelines.count, (CACurrentMediaTime() - compileStart) * 1000, Thread.isMainThread ? 1 : 0)
     }
 
     /// Fills `target` with `source` through the filter, cropping the source's centre to fit.
